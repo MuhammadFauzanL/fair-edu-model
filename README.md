@@ -44,7 +44,7 @@ IslamicRepo/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_ml.py           # 9 unit test otomatis (kontrak schema, determinisme, TreeSHAP, gate)
-│   └── test_inference.py    # 20 tes simulasi payload JSON, replay Test Set, & error handling
+│   └── test_inference.py    # 41 tes QC: payload JSON, concurrency, overflow, SHAP additivity, replay Test Set
 ├── .python-version          # Pin Python 3.13.2
 ├── requirements.txt         # Pin pustaka (produksi FastAPI, opsional audit, training/dev)
 ├── HANDOFF_WEBSITE.md       # Kontrak integrasi lengkap untuk tim website

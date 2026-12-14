@@ -27,13 +27,16 @@ from ml.config import (
 )
 
 
+FLOAT_TOL: float = 1e-12
+
+
 def _passes_validation_efficiency_and_anti_leveling(metrics: dict[str, Any]) -> bool:
     """Memeriksa syarat minimum Hifz al-Mal dan anti-leveling down di Validation Set."""
     return bool(
-        metrics["recall_dropout"] >= MIN_RECALL
-        and metrics["precision_dropout"] >= MIN_PRECISION
-        and metrics["caseload_pct"] <= MAX_CASELOAD_PCT
-        and metrics["max_tpr_drop"] <= MAX_TPR_DROP
+        metrics["recall_dropout"] >= MIN_RECALL - FLOAT_TOL
+        and metrics["precision_dropout"] >= MIN_PRECISION - FLOAT_TOL
+        and metrics["caseload_pct"] <= MAX_CASELOAD_PCT + FLOAT_TOL
+        and metrics["max_tpr_drop"] <= MAX_TPR_DROP + FLOAT_TOL
     )
 
 
@@ -148,12 +151,12 @@ def evaluate_ethics_gate(
         g_label = GENDER_LABELS.get(g_code, f"Group_{g_code}")
         tpr_drop_by_group[g_label] = round(drop, 6)
 
-    gate1_pass = eo_tpr_diff <= MAX_EO_TPR_DIFF
-    gate2_recall_pass = recall_dropout >= MIN_RECALL
-    gate2_precision_pass = precision_dropout >= MIN_PRECISION
-    gate2_caseload_pass = caseload_pct <= MAX_CASELOAD_PCT
+    gate1_pass = eo_tpr_diff <= MAX_EO_TPR_DIFF + FLOAT_TOL
+    gate2_recall_pass = recall_dropout >= MIN_RECALL - FLOAT_TOL
+    gate2_precision_pass = precision_dropout >= MIN_PRECISION - FLOAT_TOL
+    gate2_caseload_pass = caseload_pct <= MAX_CASELOAD_PCT + FLOAT_TOL
     gate2_pass = gate2_recall_pass and gate2_precision_pass and gate2_caseload_pass
-    gate3_pass = max_tpr_drop <= MAX_TPR_DROP
+    gate3_pass = max_tpr_drop <= MAX_TPR_DROP + FLOAT_TOL
     gate4_pass = bool(is_deterministic)
 
     failure_reasons: list[str] = []

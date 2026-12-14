@@ -11,9 +11,9 @@ dan artefak model ML (active_model.joblib + TreeSHAP) agar:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
-import warnings
 from pathlib import Path
 from typing import Any
 
@@ -26,20 +26,32 @@ from lightgbm import LGBMClassifier
 from ml.config import (
     ACTIVE_MODEL_PATH,
     AUDIT_METRICS_PATH,
+    CONFIG_FILE_PATH,
     DECISION_THRESHOLD,
     FEATURE_SCHEMA_PATH,
+    SEED_CSV_PATH,
 )
+
+INT64_MIN: int = int(np.iinfo(np.int64).min)
+INT64_MAX: int = int(np.iinfo(np.int64).max)
 
 FORBIDDEN_SENSITIVE_KEYS: frozenset[str] = frozenset(
     {
         "gender",
+        "gender_group",
         "jenis_kelamin",
+        "jenis kelamin",
         "sex",
+        "sex_code",
         "nim",
+        "nik",
         "nama",
         "name",
         "student_name",
         "full_name",
+        "email",
+        "no_hp",
+        "phone",
     }
 )
 
@@ -113,7 +125,7 @@ def validate_and_normalize_payload(
             _add_error(errors, col, "NULL_VALUE", f"Field '{col}' tidak boleh bernilai null/None.")
             continue
 
-        if isinstance(raw_val, bool):
+        if isinstance(raw_val, (bool, np.bool_)):
             _add_error(
                 errors,
                 col,
@@ -123,16 +135,34 @@ def validate_and_normalize_payload(
             continue
 
         if dtype in {"int", "category"}:
-            if isinstance(raw_val, int):
+            if isinstance(raw_val, (int, np.integer)):
                 val_int = int(raw_val)
-            elif isinstance(raw_val, float) and math.isfinite(raw_val) and raw_val.is_integer():
-                val_int = int(raw_val)
+            elif isinstance(raw_val, (float, np.floating)):
+                val_f = float(raw_val)
+                if not math.isfinite(val_f) or not val_f.is_integer():
+                    _add_error(
+                        errors,
+                        col,
+                        "INVALID_TYPE_INT",
+                        f"Field '{col}' wajib berupa bilangan bulat (int), diterima {type(raw_val).__name__} ({raw_val!r}).",
+                    )
+                    continue
+                val_int = int(val_f)
             else:
                 _add_error(
                     errors,
                     col,
                     "INVALID_TYPE_INT",
                     f"Field '{col}' wajib berupa bilangan bulat (int), diterima {type(raw_val).__name__} ({raw_val!r}).",
+                )
+                continue
+
+            if not (INT64_MIN <= val_int <= INT64_MAX):
+                _add_error(
+                    errors,
+                    col,
+                    "INTEGER_OVERFLOW",
+                    f"Field '{col}' melebihi batas signed int64 [{INT64_MIN}, {INT64_MAX}].",
                 )
                 continue
 
@@ -159,7 +189,7 @@ def validate_and_normalize_payload(
             normalized[col] = val_int
 
         elif dtype == "float":
-            if not isinstance(raw_val, (int, float)):
+            if not isinstance(raw_val, (int, float, np.integer, np.floating)):
                 _add_error(
                     errors,
                     col,
@@ -168,7 +198,17 @@ def validate_and_normalize_payload(
                 )
                 continue
 
-            val_float = float(raw_val)
+            try:
+                val_float = float(raw_val)
+            except OverflowError:
+                _add_error(
+                    errors,
+                    col,
+                    "FLOAT_OVERFLOW",
+                    f"Field '{col}' terlalu besar untuk dikonversi ke float64.",
+                )
+                continue
+
             if not math.isfinite(val_float):
                 _add_error(
                     errors,
@@ -177,6 +217,9 @@ def validate_and_normalize_payload(
                     f"Field '{col}' tidak boleh bernilai NaN atau Infinity.",
                 )
                 continue
+
+            if val_float == 0.0:
+                val_float = 0.0
 
             if enforce_schema_bounds and not (float(min_val) <= val_float <= float(max_val)):
                 _add_error(
@@ -240,7 +283,47 @@ class FairEduPredictor:
         if not isinstance(loaded_model, LGBMClassifier):
             raise TypeError(f"Artefak model wajib LGBMClassifier, ditemukan {type(loaded_model).__name__}.")
         self.model: LGBMClassifier = loaded_model
+        self._verify_model_schema_alignment()
         self.explainer = shap.TreeExplainer(self.model)
+
+        raw_ev = self.explainer.expected_value
+        if isinstance(raw_ev, (list, np.ndarray)):
+            self.base_value: float = float(raw_ev[1] if len(raw_ev) > 1 else raw_ev[0])
+        else:
+            self.base_value = float(raw_ev)
+
+    def _verify_model_schema_alignment(self) -> None:
+        """Memastikan artefak model, feature_schema.json, dan audit_metrics.json sinkron saat startup."""
+        expected_norm = [col.replace(" ", "_") for col in self.feature_names]
+        if self.model.n_features_in_ != len(self.feature_names):
+            raise RuntimeError(
+                f"Jumlah fitur model ({self.model.n_features_in_}) tidak cocok dengan schema ({len(self.feature_names)})."
+            )
+        if list(self.model.feature_name_) != expected_norm:
+            raise RuntimeError(
+                "Nama/urutan fitur pada active_model.joblib tidak cocok dengan feature_schema.json."
+            )
+        if self.model.booster_.pandas_categorical != []:
+            raise RuntimeError(
+                "Model mengandung pandas_categorical non-kosong; melanggar kontrak input int64."
+            )
+        if self.audit_metadata.get("feature_names") != self.feature_names:
+            raise RuntimeError(
+                "feature_names pada audit_metrics.json tidak cocok dengan feature_schema.json."
+            )
+
+    def verify_artifact_hash(
+        self,
+        seed_csv_path: Path = SEED_CSV_PATH,
+        config_path: Path = CONFIG_FILE_PATH,
+    ) -> bool:
+        """Memverifikasi kecocokan SHA-256 artefak lokal terhadap audit_metrics.json."""
+        hasher = hashlib.sha256()
+        for path in (self.model_path, Path(seed_csv_path), Path(config_path)):
+            if not path.exists():
+                return False
+            hasher.update(path.read_bytes())
+        return hasher.hexdigest() == str(self.audit_metadata.get("artifact_hash", ""))
 
     def _build_dataframe(self, normalized: dict[str, int | float]) -> pd.DataFrame:
         """Menyusun DataFrame 1 baris dengan urutan kolom persis dan dtype numerik (int64/float64)."""
@@ -255,21 +338,11 @@ class FairEduPredictor:
         return df
 
     def _compute_shap_row(self, df: pd.DataFrame) -> np.ndarray:
-        """Menghitung vektor SHAP (10,) kelas positif Dropout=1 tanpa spam UserWarning legacy."""
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore",
-                message="LightGBM binary classifier with TreeExplainer shap values output has changed*",
-                category=UserWarning,
-            )
-            raw_sv = self.explainer.shap_values(df)
-
-        if isinstance(raw_sv, list):
-            arr = np.asarray(raw_sv[1] if len(raw_sv) > 1 else raw_sv[0], dtype=float)
-        else:
-            arr = np.asarray(raw_sv, dtype=float)
-            if arr.ndim == 3:
-                arr = arr[:, :, 1] if arr.shape[2] > 1 else arr[:, :, 0]
+        """Menghitung vektor SHAP (10,) kelas positif Dropout=1 secara thread-safe tanpa UserWarning."""
+        explanation = self.explainer(df)
+        arr = np.asarray(explanation.values, dtype=float)
+        if arr.ndim == 3:
+            arr = arr[:, :, 1] if arr.shape[2] > 1 else arr[:, :, 0]
 
         if arr.shape != (1, len(self.feature_names)):
             raise RuntimeError(
@@ -287,6 +360,16 @@ class FairEduPredictor:
         enforce_schema_bounds: bool = True,
     ) -> dict[str, Any]:
         """Menjalankan validasi payload, prediksi risiko, dan penjelasan TreeSHAP lokal."""
+        if isinstance(top_k_shap, (bool, np.bool_)) or not isinstance(top_k_shap, (int, np.integer)):
+            raise ValueError(
+                f"Parameter top_k_shap wajib berupa integer 1..{len(self.feature_names)}, diterima {top_k_shap!r}."
+            )
+        top_k = int(top_k_shap)
+        if not (1 <= top_k <= len(self.feature_names)):
+            raise ValueError(
+                f"Parameter top_k_shap harus berada dalam rentang 1..{len(self.feature_names)}, diterima {top_k}."
+            )
+
         normalized = validate_and_normalize_payload(
             payload,
             self.schema,
@@ -299,7 +382,8 @@ class FairEduPredictor:
         if not math.isfinite(prob_dropout) or not (0.0 <= prob_dropout <= 1.0):
             raise RuntimeError(f"Probabilitas prediksi tidak valid: {prob_dropout!r}")
 
-        pred_label = int(prob_dropout >= DECISION_THRESHOLD)
+        # Menggunakan argmax agar identik 100% dengan LGBMClassifier.predict() termasuk pada titik 0.50
+        pred_label = int(np.argmax(probs[0]))
         shap_row = self._compute_shap_row(df)
 
         shap_map = {
@@ -309,7 +393,7 @@ class FairEduPredictor:
         ranked_indices = sorted(
             range(len(self.feature_names)),
             key=lambda idx: (-abs(float(shap_row[idx])), self.feature_names[idx]),
-        )[: max(1, min(int(top_k_shap), len(self.feature_names)))]
+        )[:top_k]
 
         top_factors: list[dict[str, Any]] = []
         for idx in ranked_indices:
@@ -339,6 +423,7 @@ class FairEduPredictor:
             "is_fallback_mode": is_fallback,
             "requires_manual_verification": is_fallback,
             "artifact_hash": str(self.audit_metadata["artifact_hash"]),
+            "base_value": round(self.base_value, 6),
             "shap_values": shap_map,
             "top_factors": top_factors,
         }

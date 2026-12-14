@@ -508,9 +508,8 @@ def run_training_pipeline() -> dict[str, Any]:
     )
 
     # 8. Buat artifacts/comparison_samples.json (0 hingga 5 flip cases)
-    test_row_indices = dataset.seed_df.loc[
-        dataset.seed_df["split_group"] == "test", "row_index"
-    ].to_numpy(dtype=int)
+    # Gunakan indeks asli dataset.X_test agar urutan sample_id 1:1 dengan posisi baris X_test
+    test_row_indices = dataset.X_test.index.to_numpy(dtype=int)
     comparison_samples = _build_comparison_samples(
         baseline_model=baseline_model,
         active_model=active_model,

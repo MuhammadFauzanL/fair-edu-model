@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import concurrent.futures
+import copy
 import json
+import os
+import subprocess
+import sys
 import warnings
+from decimal import Decimal
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import expit
 
-from ml.config import AUDIT_METRICS_PATH, FEATURE_SCHEMA_PATH, SEED_CSV_PATH
+from ml.config import AUDIT_METRICS_PATH, FEATURE_SCHEMA_PATH, PROJECT_ROOT, SEED_CSV_PATH
+from ml.ethics_gate import evaluate_ethics_gate
 from ml.inference import FairEduPredictor, PayloadValidationError
 
 
@@ -70,13 +79,134 @@ def test_valid_profiles_and_json_serializable_response(
         assert parsed["is_fallback_mode"] is True
         assert parsed["requires_manual_verification"] is True
         assert parsed["gate_status"] == "TIDAK_LOLOS_GERBANG"
+        assert "base_value" in parsed
         assert len(parsed["shap_values"]) == 10
         assert len(parsed["top_factors"]) == 4
+        # Verifikasi local accuracy (additivity) TreeSHAP: sigmoid(base_value + sum(shap)) == risk_probability
+        reconstructed = float(expit(parsed["base_value"] + sum(parsed["shap_values"].values())))
+        assert abs(reconstructed - parsed["risk_probability"]) < 1e-4
 
     assert res_high["prediction"] == 1
     assert res_high["risk_probability"] > 0.90
     assert res_low["prediction"] == 0
     assert res_low["risk_probability"] < 0.10
+
+
+def test_startup_integrity_and_artifact_hash_verification(predictor: FairEduPredictor) -> None:
+    """Memastikan startup integrity check & verify_artifact_hash berjalan benar."""
+    assert predictor.verify_artifact_hash() is True
+
+
+def test_numpy_scalars_accepted_and_caller_payload_not_mutated(
+    predictor: FairEduPredictor, default_payload: dict[str, Any]
+) -> None:
+    """Memastikan skalar NumPy (dari pandas/SQL) diterima dan dict pemanggil tidak dimutasi."""
+    np_payload = {
+        k: (np.int64(v) if isinstance(v, int) else np.float64(v))
+        for k, v in default_payload.items()
+    }
+    snapshot = copy.deepcopy(np_payload)
+    res_np = predictor.predict_one(np_payload)
+    res_py = predictor.predict_one(default_payload)
+
+    assert np_payload == snapshot
+    assert res_np == res_py
+
+
+def test_concurrent_thread_safety_zero_warnings_and_deterministic(
+    predictor: FairEduPredictor, default_payload: dict[str, Any]
+) -> None:
+    """Simulasi beban threadpool FastAPI (24 thread x 15 request = 360 panggilan paralel)."""
+    high_risk = {
+        **default_payload,
+        "Curricular units 1st sem (approved)": 0,
+        "Curricular units 1st sem (grade)": 0.0,
+        "Tuition fees up to date": 0,
+        "Debtor": 1,
+    }
+    ref_def = predictor.predict_one(default_payload)
+    ref_high = predictor.predict_one(high_risk)
+
+    def _call(idx: int) -> int:
+        payload = default_payload if idx % 2 == 0 else high_risk
+        expected = ref_def if idx % 2 == 0 else ref_high
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            out = predictor.predict_one(payload)
+        assert out == expected
+        return len(caught)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
+        leaked = list(pool.map(_call, range(360)))
+
+    assert sum(leaked) == 0, f"Ditemukan {sum(leaked)} warning bocor pada eksekusi paralel."
+
+
+def test_cwd_independence_for_production_startup() -> None:
+    """Memastikan FairEduPredictor tetap memuat artefak saat FastAPI dijalankan dari direktori lain."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(PROJECT_ROOT)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from ml.inference import FairEduPredictor; p = FairEduPredictor(); assert p.verify_artifact_hash()",
+        ],
+        cwd=str(PROJECT_ROOT.parent),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Startup lintas direktori gagal: {proc.stderr}"
+
+
+def test_overflow_rejected_even_when_unbounded(
+    predictor: FairEduPredictor, default_payload: dict[str, Any]
+) -> None:
+    """Memastikan int64/float64 overflow ditolak rapi sebagai 422 meski enforce_schema_bounds=False."""
+    for bad_val, expected_code in (
+        (10**400, "INTEGER_OVERFLOW"),
+        (1e30, "INTEGER_OVERFLOW"),
+    ):
+        payload = {**default_payload, "Age at enrollment": bad_val}
+        with pytest.raises(PayloadValidationError) as exc_info:
+            predictor.predict_one(payload, enforce_schema_bounds=False)
+        assert expected_code in {e["code"] for e in exc_info.value.errors}
+
+    payload_f = {**default_payload, "Admission grade": 10**400}
+    with pytest.raises(PayloadValidationError) as exc_info:
+        predictor.predict_one(payload_f, enforce_schema_bounds=False)
+    assert "FLOAT_OVERFLOW" in {e["code"] for e in exc_info.value.errors}
+
+
+@pytest.mark.parametrize("bad_top_k", [0, -1, 11, None, True, False, "4", 2.5])
+def test_invalid_top_k_shap_raises_value_error(
+    predictor: FairEduPredictor, default_payload: dict[str, Any], bad_top_k: Any
+) -> None:
+    """Memastikan parameter top_k_shap yang tidak valid ditolak eksplisit."""
+    with pytest.raises(ValueError):
+        predictor.predict_one(default_payload, top_k_shap=bad_top_k)
+
+
+def test_ethics_gate_ieee754_exact_boundary_passes() -> None:
+    """Memastikan 0.80 - 0.75 (0.050000000000000044 di IEEE-754) tidak gagal palsu pada Hard Gate 3."""
+    res = evaluate_ethics_gate(
+        {
+            "eo_tpr_diff": 0.08,
+            "recall_dropout": 0.70,
+            "precision_dropout": 0.50,
+            "caseload_pct": 0.65,
+            "dp_diff": 0.10,
+            "disparate_impact": 0.80,
+            "eo_fpr_diff": 0.10,
+            "tpr_by_group": {0: 0.70, 1: 0.75},
+        },
+        baseline_tpr_by_group={0: 0.75, 1: 0.80},
+        is_deterministic=True,
+    )
+    assert res["passed_all_hard_gates"] is True
+    assert res["gate_status"] == "MEMENUHI_AMBANG"
 
 
 def test_shuffled_key_order_gives_identical_prediction(
@@ -131,13 +261,20 @@ def test_replay_full_test_set_matches_audit_metrics(predictor: FairEduPredictor)
     [
         (lambda p: ["not", "a", "dict"], "PAYLOAD_NOT_OBJECT"),
         (lambda p: {**p, "Gender": 1}, "FORBIDDEN_SENSITIVE_FIELD"),
+        (lambda p: {**p, " Gender ": 1}, "FORBIDDEN_SENSITIVE_FIELD"),
+        (lambda p: {**p, "gender_group": 0}, "FORBIDDEN_SENSITIVE_FIELD"),
         (lambda p: {**p, "nim": "123456"}, "FORBIDDEN_SENSITIVE_FIELD"),
         (lambda p: {**p, "kolom_typo": 1}, "UNKNOWN_FIELD"),
+        (lambda p: {**p, 123: 1}, "UNKNOWN_FIELD"),
+        (lambda p: {}, "MISSING_FIELD"),
         (lambda p: {k: v for k, v in p.items() if k != "Admission grade"}, "MISSING_FIELD"),
         (lambda p: {**p, "Curricular units 1st sem (grade)": None}, "NULL_VALUE"),
         (lambda p: {**p, "Debtor": None}, "NULL_VALUE"),
         (lambda p: {**p, "Tuition fees up to date": True}, "INVALID_TYPE_BOOL"),
+        (lambda p: {**p, "Debtor": np.bool_(True)}, "INVALID_TYPE_BOOL"),
         (lambda p: {**p, "Admission grade": "126.4"}, "INVALID_TYPE_FLOAT"),
+        (lambda p: {**p, "Admission grade": Decimal("126.4")}, "INVALID_TYPE_FLOAT"),
+        (lambda p: {**p, "Admission grade": [126.4]}, "INVALID_TYPE_FLOAT"),
         (lambda p: {**p, "Age at enrollment": "20"}, "INVALID_TYPE_INT"),
         (lambda p: {**p, "Age at enrollment": 20.5}, "INVALID_TYPE_INT"),
         (lambda p: {**p, "Admission grade": float("nan")}, "NON_FINITE_VALUE"),
