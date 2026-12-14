@@ -53,41 +53,27 @@ IslamicRepo/
 │   └── feature_schema.json
 ├── backend/
 │   ├── __init__.py
-│   ├── database.py          # Koneksi SQLite (FAIREDU_DB_URL / fairedu.db) & sesi SQLModel
-│   ├── models.py            # Tabel SQLModel: historical_students, assessments, audit_logs
-│   ├── seed_db.py           # Seeding idempoten 3.630 baris historical_students_seed.csv
-│   ├── schemas.py           # Skema Pydantic v2 request/response API
-│   ├── service.py           # Runtime wrapper thread-safe (FairEduPredictor + TreeSHAP)
-│   └── main.py              # Aplikasi FastAPI + 10 endpoint REST & Swagger /docs
-├── frontend/
-│   ├── __init__.py
-│   ├── assets/
-│   │   ├── logo.svg         # Logo vektor hijau FairEdu Auditor
-│   │   └── logo.png         # Logo 512x512 untuk favicon tab & dokumentasi
-│   ├── utils.py             # Klien HTTP API, tema bersih Poppins, konversi waktu WIB, TreeSHAP chart
-│   ├── app.py               # Entrypoint Portal 1: Beranda Dosen Wali (port 8501 / rute '/')
-│   ├── audit_app.py         # Entrypoint Portal 2: Evaluasi & Audit Model (port 8502 / rute '/evaluasi/')
-│   └── pages/
-│       ├── 1_Penilaian_Kasus.py        # Form 10 fitur Semester 1 (penomoran otomatis), faktor risiko & keputusan
-│       ├── 2_Dasbor_Audit_Etika.py     # Ringkasan model aktif, perbandingan 3 metode, & audit multi-dimensi
-│       └── 3_Simulasi_Komparasi.py     # Dampak mitigasi, populasi historis 3.630, & riwayat evaluasi (WIB)
-├── deploy/
-│   ├── nginx.conf           # Reverse proxy port 7860 (/, /evaluasi/, /api/, /health, /docs)
-│   └── entrypoint.sh        # Startup container non-root: seed SQLite -> uvicorn -> 2 Streamlit -> nginx
+│   ├── config.py            # Konfigurasi env (DATABASE_URL, JWT, CORS, rate limits)
+│   ├── database.py          # Engine SQLite/PostgreSQL & trigger append-only
+│   ├── models.py            # 12 tabel SQLModel (RBAC, asesmen, revisi, tindak lanjut, branding, logs)
+│   ├── security.py          # Argon2id hashing, PyJWT HS256, token_version, sliding-window rate limiter
+│   ├── deps.py              # Dependency auth JWT, RBAC 3 role, & row-level isolation staff
+│   ├── schemas.py           # Skema Pydantic v2 ketat (extra="forbid")
+│   ├── service.py           # Wrapper ML singleton thread-safe (FairEduPredictor + TreeSHAP) & serializer
+│   ├── reports.py           # Validasi unggah CSV massal anonim & ekspor laporan CSV/PDF (fpdf2)
+│   ├── seed_db.py           # Seeding idempoten 3.630 historis + unit, periode, site_settings, 4 akun, 2 kasus
+│   ├── routers/             # Endpoint modular: auth, operational, management, audit, admin
+│   └── main.py              # Aplikasi FastAPI v2.0 + CORSMiddleware + Swagger /docs
 ├── tests/
 │   ├── __init__.py
 │   ├── test_ml.py           # 10 unit test ML (reweighing, schema, determinisme, TreeSHAP, gate)
 │   ├── test_inference.py    # 41 tes QC: payload JSON, concurrency, overflow, SHAP additivity, replay Test Set
-│   ├── test_api.py          # 10 tes endpoint FastAPI, SQLModel, seeding, & idempotensi audit
-│   └── test_frontend_utils.py # 6 tes utilitas UI, konversi WIB, logo, anti-jargon, & py_compile
-├── .streamlit/config.toml   # Tema clean (putih/abu/aksen hijau #15803D) & font Poppins
-├── Dockerfile               # Image produksi Hugging Face Spaces (python:3.13.2-slim + Nginx, port 7860)
-├── .dockerignore            # Pengecualian cache, .venv, & file lokal dari build container
-├── start.bat                # Launcher lokal Windows (seed + FastAPI + Portal 8501 + Portal Evaluasi 8502)
+│   ├── test_api.py          # 11 tes integrasi API v2.0: auth, RBAC 3 role, trigger append-only, CSV/PDF, branding
+│   └── test_frontend_utils.py # 6 tes utilitas UI & kompilasi portal Streamlit warisan
+├── Dockerfile               # Image produksi Hugging Face Spaces (python:3.13.2-slim, port 7860)
+├── requirements-backend.txt # Dependensi produksi backend (bebas ucimlrepo/pytest/streamlit)
+├── requirements.txt         # Dependensi lengkap pengembangan & pengujian lokal
 ├── .python-version          # Pin Python 3.13.2
-├── requirements.txt         # Pin pustaka (produksi FastAPI, opsional audit, training/dev, web UI)
-├── AI_AGENT_WEBSITE_GUIDE.md
-├── HANDOFF_WEBSITE.md
 └── README.md
 ```
 
@@ -134,75 +120,47 @@ python -m uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
 ---
 
-## 6. Aplikasi Web Lokal (FastAPI + SQLModel + 2 Portal Streamlit Standalone)
+## 6. Arsitektur Aplikasi Web v2.0 (Backend RBAC Terpisah + Frontend SPA)
 
-### Backend FastAPI & Swagger `/docs`
-- **Lokasi modul:** `backend/` (`database.py`, `models.py`, `seed_db.py`, `schemas.py`, `service.py`, `main.py`).
-- **Database & Seeding Historis:** SQLite (`FAIREDU_DB_URL` atau `fairedu.db`) dengan 3 tabel (`historical_students`, `assessments`, `audit_logs`). Saat `uvicorn` dijalankan atau melalui CLI di bawah, `seed_db.py` mengisi tepat `3.630` baris dari `data/historical_students_seed.csv` secara idempoten.
+Arsitektur produksi memisahkan **Backend REST API** (`IslamicRepo`) dan **Frontend Web SPA React+Vite** (`fairedu-web`).
+
+### Backend FastAPI v2.0, Database 12 Tabel, & Swagger `/docs`
+- **Database Dual-Dialect:** Menggunakan PostgreSQL (`DATABASE_URL` via `psycopg`) di produksi dan SQLite (`FAIREDU_DB_URL` atau `fairedu.db`) untuk pengembangan lokal & `pytest`, dilengkapi **trigger SQL *append-only*** pada `audit_logs` dan `activity_logs`.
+- **Seeding Otomatis & Akun Demo 3 Role:**
   ```powershell
   .venv\Scripts\python.exe -m backend.seed_db
   ```
-- **Kontrak 10 Endpoint REST API:**
+  | Role | Username | Password Bawaan | Ruang Lingkup |
+  |---|---|---|---|
+  | `system_admin` | `sysadmin` | `SysAdmin123!` | Manajemen penuh pengguna, role, branding/logo, log sistem, & health check |
+  | `manager_admin` | `kaprodi_if` | `Kaprodi123!` | Kelola semua kasus, edit/re-inferensi, batch CSV, data master, staf, audit & ekspor |
+  | `staff` | `dosen_andi` | `Dosen123!` | Dosen wali IF (`DEMO-IF-001`, terisolasi per akun) |
+  | `staff` | `dosen_budi` | `Dosen123!` | Dosen wali SI (`DEMO-SI-001`, terisolasi per akun) |
 
-| Metode | Endpoint | Fungsi |
-|---|---|---|
-| `GET` | `/health` | Status layanan, model aktif, validitas `artifact_hash`, & jumlah data seed |
-| `GET` | `/api/v1/schema` | Skema dinamis 10 fitur Semester 1 (`feature_schema.json`) & disclaimer |
-| `POST` | `/api/v1/assess` | Validasi payload + prediksi risiko + Top-4 TreeSHAP + simpan `assessments` |
-| `GET` | `/api/v1/assessments` | Daftar riwayat asesmen anonim (mendukung filter `decision`) |
-| `GET` | `/api/v1/assessments/{case_code}` | Detail lengkap 1 asesmen termasuk TreeSHAP & keputusan manusia |
-| `PATCH` | `/api/v1/assessments/{case_code}/decision` | Simpan verifikasi manual dosen wali (`HITL`) + catat `audit_logs` |
-| `GET` | `/api/v1/audit/summary` | Ringkasan audit Test Set, Bootstrap 95% CI, 4 Hard Gate, & statistik DB |
-| `GET` | `/api/v1/audit/compare` | Komparasi 3 model, 28 kandidat Validation, sampel flip (`[]`), & Empty State |
-| `POST` | `/api/v1/audit/evaluate` | Mencatat peninjauan evaluasi ke `audit_logs` secara idempoten via `artifact_hash` |
-| `GET` | `/api/v1/audit/logs` | Riwayat jejak audit aktivitas sistem dan keputusan manusia |
-
-- **Menjalankan Backend FastAPI:**
+- **Menjalankan Backend Secara Lokal:**
   ```powershell
   .venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
   ```
-- **Swagger OpenAPI Interaktif:** `http://127.0.0.1:8000/docs`
-
-### Dual Portal Streamlit Standalone
-1. **Portal Dosen Wali (Produk Operasional — `http://localhost:8501`):**
-   ```powershell
-   .venv\Scripts\python.exe -m streamlit run frontend/app.py --server.port 8501
-   ```
-   Berisi **Beranda** dan **Penilaian Mahasiswa** (tanpa metrik audit ML atau input PII/Gender).
-2. **Portal Evaluasi & Audit Model (Prodi / Penjaminan Mutu — `http://localhost:8502`):**
-   ```powershell
-   .venv\Scripts\python.exe -m streamlit run frontend/audit_app.py --server.port 8502
-   ```
-   Berisi **Evaluasi & Perbandingan Model** (Baseline vs Reweighing vs GridSearch + Equalized Odds & Demographic Parity + Audit Multi-Dimensi) serta **Dampak Mitigasi & Riwayat** (`audit_logs` dalam WIB).
-3. **Launcher Satu-Klik Windows:** Jalankan `start.bat` untuk seeding SQLite, menyalakan backend FastAPI, dan membuka kedua portal Streamlit secara bersamaan.
+- **Dokumentasi Swagger / OpenAPI (Khusus Developer):** `http://127.0.0.1:8000/docs` *(sengaja tidak ditautkan di antarmuka pengguna web).*
 
 ---
 
-## 7. Deployment ke Hugging Face Spaces (Docker)
+## 7. Panduan Deployment Gratis & Persisten
 
-Repositori ini sudah siap dideploy sebagai **1 container Docker** di Hugging Face Spaces (`sdk: docker`, `app_port: 7860`) dengan Nginx reverse proxy (`deploy/nginx.conf`):
-
-- `/` → **Portal Dosen Wali** (`frontend/app.py`)
-- `/evaluasi/` → **Portal Evaluasi & Audit Model** (`frontend/audit_app.py`)
-- `/docs` & `/health` → **Swagger OpenAPI & Status Backend FastAPI**
-
-### Opsi B: Deploy Gratis ke Streamlit Community Cloud (Tanpa Kartu Kredit)
-- **Main file path:** `frontend/cloud_app.py`
-- **Python version (Advanced settings):** wajib pilih **`3.13`**
-- **System dependency:** otomatis membaca `packages.txt` (`libgomp1`)
-- **Akses Dual Portal Sinkron (1 Embedded FastAPI + SQLite `/tmp/fairedu.db`):**
-  - `/` → **Portal Dosen Wali** (Beranda & Penilaian Mahasiswa)
-  - `/?portal=evaluasi` → **Portal Evaluasi & Audit Model** (Evaluasi 3 Metode & Riwayat Evaluasi)
-
-### Cara Deploy ke Hugging Face Spaces (Docker)
-1. Buka [huggingface.co/new-space](https://huggingface.co/new-space), isi nama Space (mis. `fairedu-auditor`), pilih **Space SDK: Docker**, lalu buat Space.
-2. Hubungkan/sinkronkan repositori GitHub `MuhammadFauzanL/IslamicRepo` ke Space tersebut (atau login CLI `hf auth login` lalu push ke remote Hugging Face Space). Container akan otomatis membangun image Python `3.13.2-slim`, melakukan seeding `3.630` data historis ke `/tmp/fairedu.db`, dan mengaktifkan ketiga layanan.
-
-> **Catatan Penyimpanan Cloud:** Pada Hugging Face Spaces tier gratis (tanpa *Persistent Storage*), basis data SQLite disimpan di `/tmp/fairedu.db` dan bersifat sementara (*ephemeral*): data penilaian kasus baru dapat tereset saat container restart, sementara `3.630` data historis akan otomatis di-seed ulang saat startup.
+1. **Database PostgreSQL (Neon / Supabase):**
+   - Buat proyek PostgreSQL gratis lalu salin connection string (`postgresql://...`) sebagai secret `DATABASE_URL` pada Backend.
+2. **Backend REST API di Hugging Face Spaces (Docker SDK):**
+   - Gunakan `Dockerfile` (`python:3.13.2-slim`, port `7860`, memakai `requirements-backend.txt` tanpa `ucimlrepo`/`pytest`/`streamlit`).
+   - Setel **Secrets/Variables** di Space Settings:
+     - `DATABASE_URL`: connection string PostgreSQL Neon/Supabase
+     - `JWT_SECRET_KEY`: string acak minimal 32 karakter
+     - `CORS_ORIGINS`: URL frontend produksi (mis. `https://fairedu-web.vercel.app`)
+3. **Frontend Web SPA (`fairedu-web`) di Vercel / Cloudflare Pages:**
+   - Deploy repositori terpisah `fairedu-web` (`npm run build` -> `dist`) dengan `VITE_API_BASE_URL` mengarah ke URL backend Hugging Face Spaces.
 
 ---
 
 ## 8. Transparansi Penggunaan AI & Keterbatasan Prototipe
 
-- **Deklarasi Transparansi AI (Pasal 7.2 Panduan Tugas Besar):** Asisten AI generatif dimanfaatkan sebagai alat bantu perancangan arsitektur, penyusunan kode pipeline ML/FastAPI/Streamlit, konfigurasi deploy Docker, dan pembuatan unit test otomatis; seluruh metrik eksperimen, logika gerbang etika, serta verifikasi kode tetap diaudit dan diuji langsung oleh tim pengembang.
-- **Keterbatasan Sistem:** Model dilatih pada dataset UCI ID 697 (Portugal, 2008–2019), tidak memiliki autentikasi/RBAC produksi pada API lokal, dan berstatus `TIDAK_LOLOS_GERBANG` (`is_fallback_mode = true`), sehingga sistem hanya berfungsi sebagai pendukung peninjauan manusia (*Human-in-the-Loop*) dan **bukan** penentu keputusan akademik otomatis.
+- **Deklarasi Transparansi AI (Pasal 7.2 Panduan Tugas Besar):** Asisten AI generatif dimanfaatkan sebagai alat bantu perancangan arsitektur, penyusunan kode pipeline ML/FastAPI/React, konfigurasi deploy, dan pembuatan pengujian otomatis; seluruh metrik eksperimen, logika gerbang etika, kontrol RBAC, serta verifikasi kode diaudit langsung oleh tim pengembang.
+- **Keterbatasan Sistem:** Model dilatih pada dataset UCI ID 697 (Portugal, 2008–2019) dan berstatus fallback (`is_fallback_mode = true`), sehingga berfungsi sebagai sistem pendukung peninjauan manusia (*Human-in-the-Loop*) dan **bukan** penentu keputusan akademik otomatis.

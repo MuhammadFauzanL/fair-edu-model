@@ -1,0 +1,25 @@
+# ==============================================================================
+# FairEdu Auditor Backend v2.0 — Dependensi Produksi Container (Docker HF Spaces)
+# Python wajib 3.13.x (terverifikasi CPython 3.13.2).
+# Bebas dari ucimlrepo, pytest, streamlit, dan plotly untuk image yang ramping.
+# ==============================================================================
+
+# --- Runtime Inferensi ML ---
+lightgbm==4.7.0
+scikit-learn==1.10.0
+shap==0.54.1
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+joblib==1.6.0
+
+# --- Web API, Database PostgreSQL/SQLite, Keamanan Auth, & Ekspor PDF ---
+fastapi==0.168.0
+uvicorn==0.57.0
+sqlmodel==0.0.50
+pydantic==2.14.4
+python-multipart==0.0.34
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+psycopg[binary]==3.3.10
+fpdf2==2.9.0
