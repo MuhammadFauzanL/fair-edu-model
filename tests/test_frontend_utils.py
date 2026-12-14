@@ -18,6 +18,8 @@ def test_frontend_files_compile_cleanly() -> None:
         PROJECT_ROOT / "frontend" / "utils.py",
         PROJECT_ROOT / "frontend" / "app.py",
         PROJECT_ROOT / "frontend" / "audit_app.py",
+        PROJECT_ROOT / "frontend" / "cloud_app.py",
+        PROJECT_ROOT / "frontend" / "embedded_api.py",
         PROJECT_ROOT / "frontend" / "pages" / "1_Penilaian_Kasus.py",
         PROJECT_ROOT / "frontend" / "pages" / "2_Dasbor_Audit_Etika.py",
         PROJECT_ROOT / "frontend" / "pages" / "3_Simulasi_Komparasi.py",

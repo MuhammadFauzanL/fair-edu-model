@@ -226,9 +226,20 @@ def format_api_error(detail: Any) -> str:
     return str(detail)
 
 
+def get_api_base_url() -> str:
+    """Mengambil base URL FastAPI (eksternal atau embedded server untuk Streamlit Cloud)."""
+    from frontend.embedded_api import resolve_api_base_url
+
+    return resolve_api_base_url(API_BASE_URL)
+
+
 def api_request(method: str, path: str, **kwargs: Any) -> tuple[Any | None, str | None]:
     """Mengirim permintaan HTTP ke FastAPI dan mengembalikan tuple (data, pesan_error)."""
-    url = f"{API_BASE_URL}{path}"
+    try:
+        base_url = get_api_base_url()
+    except Exception:
+        return None, "Layanan penilaian sedang disiapkan atau tidak dapat dihubungi. Silakan muat ulang halaman."
+    url = f"{base_url}{path}"
     kwargs.setdefault("timeout", 30)
     try:
         response = requests.request(method, url, **kwargs)

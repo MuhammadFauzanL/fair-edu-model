@@ -186,7 +186,15 @@ Repositori ini sudah siap dideploy sebagai **1 container Docker** di Hugging Fac
 - `/evaluasi/` → **Portal Evaluasi & Audit Model** (`frontend/audit_app.py`)
 - `/docs` & `/health` → **Swagger OpenAPI & Status Backend FastAPI**
 
-### Cara Deploy ke Hugging Face Spaces (2 Langkah)
+### Opsi B: Deploy Gratis ke Streamlit Community Cloud (Tanpa Kartu Kredit)
+- **Main file path:** `frontend/cloud_app.py`
+- **Python version (Advanced settings):** wajib pilih **`3.13`**
+- **System dependency:** otomatis membaca `packages.txt` (`libgomp1`)
+- **Akses Dual Portal Sinkron (1 Embedded FastAPI + SQLite `/tmp/fairedu.db`):**
+  - `/` → **Portal Dosen Wali** (Beranda & Penilaian Mahasiswa)
+  - `/?portal=evaluasi` → **Portal Evaluasi & Audit Model** (Evaluasi 3 Metode & Riwayat Evaluasi)
+
+### Cara Deploy ke Hugging Face Spaces (Docker)
 1. Buka [huggingface.co/new-space](https://huggingface.co/new-space), isi nama Space (mis. `fairedu-auditor`), pilih **Space SDK: Docker**, lalu buat Space.
 2. Hubungkan/sinkronkan repositori GitHub `MuhammadFauzanL/IslamicRepo` ke Space tersebut (atau login CLI `hf auth login` lalu push ke remote Hugging Face Space). Container akan otomatis membangun image Python `3.13.2-slim`, melakukan seeding `3.630` data historis ke `/tmp/fairedu.db`, dan mengaktifkan ketiga layanan.
 
