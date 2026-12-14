@@ -1,0 +1,6 @@
+# Kunci byte persis tanpa konversi EOL Git untuk berkas yang masuk SHA-256 artifact_hash
+data/historical_students_seed.csv -text
+ml/config.py -text
+artifacts/*.joblib binary
+artifacts/*.json -text
+deploy/*.sh text eol=lf

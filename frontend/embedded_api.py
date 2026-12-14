@@ -54,6 +54,8 @@ def _start_embedded_uvicorn() -> str:
     while time.monotonic() < deadline:
         if _is_healthy(base_url, timeout=0.6):
             return base_url
+        if not thread.is_alive():
+            raise RuntimeError("Server backend internal berhenti saat startup.")
         time.sleep(0.25)
 
     raise RuntimeError(
