@@ -47,6 +47,7 @@ IslamicRepo/
 │   └── test_inference.py    # 41 tes QC: payload JSON, concurrency, overflow, SHAP additivity, replay Test Set
 ├── .python-version          # Pin Python 3.13.2
 ├── requirements.txt         # Pin pustaka (produksi FastAPI, opsional audit, training/dev)
+├── AI_AGENT_WEBSITE_GUIDE.md # Panduan utama siap-eksekusi untuk AI Agent pengembang website
 ├── HANDOFF_WEBSITE.md       # Kontrak integrasi lengkap untuk tim website
 └── README.md
 ```
@@ -89,7 +90,7 @@ python -m uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 - **Model Aktif (`active_model.joblib`):** `baseline` *(Mode Fallback aktif: `is_fallback_mode = true`, `gate_status = "TIDAK_LOLOS_GERBANG"` karena kandidat peringkat #1 di Validation Set gagal memenuhi Hard Gate 1 `eo_tpr_diff <= 0.08` pada evaluasi tunggal Test Set dengan `eo_tpr_diff = 0.1265`)*.
 - **Performa Model Aktif (Test Set, `n = 545`):** `Accuracy = 0.8789`, `Precision = 0.8621`, `Recall = 0.8216` (95% CI `[0.7711, 0.8744]`), `F1 = 0.8413`, `ROC-AUC = 0.9283`, `EO TPR Diff = 0.1265` (95% CI `[0.0246, 0.2323]`), `EO Diff = 0.1265`.
 - **`artifact_hash` SHA-256:** `f86f4c3669d890850e57228c901b82d0045a19b2732124e5066504d9ff95ec6d`.
-- Detail kontrak integrasi lengkap tersedia di [HANDOFF_WEBSITE.md](HANDOFF_WEBSITE.md).
+- **Untuk AI Agent / Tim Pengembang Website:** Baca terlebih dahulu [AI_AGENT_WEBSITE_GUIDE.md](AI_AGENT_WEBSITE_GUIDE.md) sebagai panduan eksekusi utama (beserta detail kontrak di [HANDOFF_WEBSITE.md](HANDOFF_WEBSITE.md)).
 
 ---
 
