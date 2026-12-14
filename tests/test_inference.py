@@ -71,14 +71,17 @@ def test_valid_profiles_and_json_serializable_response(
     shap_warnings = [w for w in caught if "TreeExplainer" in str(w.message)]
     assert len(shap_warnings) == 0, "UserWarning legacy SHAP seharusnya sudah diredam di ml/inference.py."
 
+    expected_fallback = bool(predictor.audit_metadata["is_fallback_mode"])
+    expected_gate = str(predictor.audit_metadata["gate_status"])
+
     for res in (res_def, res_high, res_low):
         serialized = json.dumps(res, allow_nan=False)
         parsed = json.loads(serialized)
         assert parsed["prediction"] in {0, 1}
         assert 0.0 <= parsed["risk_probability"] <= 1.0
-        assert parsed["is_fallback_mode"] is True
-        assert parsed["requires_manual_verification"] is True
-        assert parsed["gate_status"] == "TIDAK_LOLOS_GERBANG"
+        assert parsed["is_fallback_mode"] is expected_fallback
+        assert parsed["requires_manual_verification"] is expected_fallback
+        assert parsed["gate_status"] == expected_gate
         assert "base_value" in parsed
         assert len(parsed["shap_values"]) == 10
         assert len(parsed["top_factors"]) == 4

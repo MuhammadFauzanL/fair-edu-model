@@ -1,11 +1,11 @@
 {
-  "timestamp": "2026-12-14T13:37:39.155852+00:00",
+  "timestamp": "2026-12-14T17:08:47.745785+00:00",
   "random_seed": 42,
-  "artifact_hash": "f86f4c3669d890850e57228c901b82d0045a19b2732124e5066504d9ff95ec6d",
+  "artifact_hash": "d1ffa5599a584c819a773b1ac840d7e648ee356e6910e9f017fc78129dce876e",
   "is_fallback_mode": true,
   "gate_status": "TIDAK_LOLOS_GERBANG",
   "active_model_name": "baseline",
-  "primary_candidate_name": "baseline",
+  "primary_candidate_name": "reweighing_reg_a2.0",
   "feature_names": [
     "Curricular units 1st sem (approved)",
     "Curricular units 1st sem (grade)",
@@ -27,6 +27,21 @@
     "labels": {
       "0": "Perempuan",
       "1": "Laki-laki"
+    }
+  },
+  "displaced_mapping": {
+    "uci_metadata_description": "1 – yes 0 – no",
+    "verified_matches_config": true,
+    "labels": {
+      "0": "Tidak Merantau (Lokal)",
+      "1": "Merantau (Displaced)"
+    }
+  },
+  "age_group_mapping": {
+    "threshold_years": 23,
+    "labels": {
+      "0": "Usia Muda (<23 thn)",
+      "1": "Usia Dewasa (>=23 thn)"
     }
   },
   "temporal_validity_note": "Dokumentasi resmi UCI ID 697 tidak mencantumkan stempel waktu (timestamp) pencatatan untuk fitur finansial ('Tuition fees up to date', 'Debtor', dan 'Scholarship holder'). Mengingat laju dropout pada kelompok 'Tuition fees up to date = 0' mencapai 94,03%, ketiga fitur finansial tersebut berpotensi mengandung ambiguitas temporal dan reverse causality (misalnya mahasiswa menghentikan pembayaran biaya kuliah setelah memutuskan putus studi) sehingga tidak diklaim terbukti tercatat murni pada akhir Semester 1.",
@@ -90,26 +105,26 @@
     },
     "hard_gates": {
       "gate_1_al_adl_equal_opportunity": {
-        "passed": false,
-        "eo_tpr_diff": 0.126455,
+        "passed": true,
+        "eo_tpr_diff": 0.023016,
         "threshold_max": 0.08
       },
       "gate_2_hifz_al_mal_utility_efficiency": {
         "passed": true,
-        "recall_dropout": 0.821596,
+        "recall_dropout": 0.816901,
         "min_recall": 0.7,
-        "precision_dropout": 0.862069,
+        "precision_dropout": 0.901554,
         "min_precision": 0.5,
-        "caseload_pct": 0.372477,
+        "caseload_pct": 0.354128,
         "max_caseload_pct": 0.65
       },
       "gate_3_la_dharar_anti_leveling_down": {
-        "passed": true,
-        "max_tpr_drop": 0.0,
+        "passed": false,
+        "max_tpr_drop": 0.057143,
         "threshold_max": 0.05,
         "tpr_drop_by_group": {
           "Perempuan": 0.0,
-          "Laki-laki": 0.0
+          "Laki-laki": 0.057143
         }
       },
       "gate_4_determinism": {
@@ -122,16 +137,99 @@
       "warn_fpr_diff": false
     },
     "failure_reasons": [
-      "Hard Gate 1 gagal: eo_tpr_diff=0.1265 > 0.08"
+      "Hard Gate 3 (Anti-Leveling Down) gagal: max_tpr_drop=0.0571 > 0.05"
     ],
     "validation_selection": {
-      "total_candidates": 22,
-      "eligible_count": 5,
+      "total_candidates": 28,
+      "eligible_count": 14,
       "has_eligible_candidate": true,
-      "primary_candidate_id": "baseline",
-      "best_gridsearch_id": "gridsearch_10",
+      "primary_candidate_id": "reweighing_reg_a2.0",
+      "best_reweighing_id": "reweighing_reg_a2.0",
+      "best_gridsearch_id": "gridsearch_9",
       "fallback_candidate_id": "baseline",
-      "selection_reason": "5 dari 22 kandidat lolos saringan Validation Set. Peringkat 1 terpilih: baseline (val eo_tpr_diff=0.1243, val recall=0.7465, val precision=0.8641, val caseload_pct=0.3382).",
+      "selection_reason": "14 dari 28 kandidat lolos saringan Validation Set. Peringkat 1 terpilih: reweighing_reg_a2.0 (val eo_tpr_diff=0.0677, val recall=0.7371, val precision=0.9075, val caseload_pct=0.3180).",
+      "cv_selection_summary": [
+        {
+          "model_id": "baseline",
+          "alpha": null,
+          "is_regularized": false,
+          "cv_eo_tpr_diff": 0.061063,
+          "cv_eo_tpr_std": 0.029486,
+          "cv_recall": 0.79799,
+          "cv_precision": 0.890135,
+          "cv_f1": 0.841547
+        },
+        {
+          "model_id": "reweighing_std",
+          "alpha": 1.0,
+          "is_regularized": false,
+          "cv_eo_tpr_diff": 0.052759,
+          "cv_eo_tpr_std": 0.01346,
+          "cv_recall": 0.78794,
+          "cv_precision": 0.888889,
+          "cv_f1": 0.835376
+        },
+        {
+          "model_id": "reweighing_reg_a0.5",
+          "alpha": 0.5,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.054586,
+          "cv_eo_tpr_std": 0.030862,
+          "cv_recall": 0.780905,
+          "cv_precision": 0.90454,
+          "cv_f1": 0.838188
+        },
+        {
+          "model_id": "reweighing_reg_a1.0",
+          "alpha": 1.0,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.05046,
+          "cv_eo_tpr_std": 0.032091,
+          "cv_recall": 0.776884,
+          "cv_precision": 0.903037,
+          "cv_f1": 0.835224
+        },
+        {
+          "model_id": "reweighing_reg_a1.5",
+          "alpha": 1.5,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.042208,
+          "cv_eo_tpr_std": 0.022595,
+          "cv_recall": 0.768844,
+          "cv_precision": 0.909631,
+          "cv_f1": 0.833333
+        },
+        {
+          "model_id": "reweighing_reg_a2.0",
+          "alpha": 2.0,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.035993,
+          "cv_eo_tpr_std": 0.023846,
+          "cv_recall": 0.761809,
+          "cv_precision": 0.907784,
+          "cv_f1": 0.828415
+        },
+        {
+          "model_id": "reweighing_reg_a2.5",
+          "alpha": 2.5,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.031972,
+          "cv_eo_tpr_std": 0.021657,
+          "cv_recall": 0.761809,
+          "cv_precision": 0.906699,
+          "cv_f1": 0.827963
+        },
+        {
+          "model_id": "reweighing_reg_a3.0",
+          "alpha": 3.0,
+          "is_regularized": true,
+          "cv_eo_tpr_diff": 0.031867,
+          "cv_eo_tpr_std": 0.024797,
+          "cv_recall": 0.757789,
+          "cv_precision": 0.907341,
+          "cv_f1": 0.825849
+        }
+      ],
       "candidates_summary": [
         {
           "model_id": "baseline",
@@ -147,7 +245,7 @@
           "tpr_male": 0.809524
         },
         {
-          "model_id": "reweighing",
+          "model_id": "reweighing_std",
           "scenario": "reweighing",
           "eligible": true,
           "recall_dropout": 0.755869,
@@ -160,335 +258,413 @@
           "tpr_male": 0.828571
         },
         {
+          "model_id": "reweighing_reg_a0.5",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.732394,
+          "precision_dropout": 0.891429,
+          "caseload_pct": 0.321691,
+          "eo_tpr_diff": 0.11455,
+          "max_tpr_drop": 0.019048,
+          "f1_score": 0.804124,
+          "tpr_female": 0.675926,
+          "tpr_male": 0.790476
+        },
+        {
+          "model_id": "reweighing_reg_a1.0",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.741784,
+          "precision_dropout": 0.892655,
+          "caseload_pct": 0.325368,
+          "eo_tpr_diff": 0.114815,
+          "max_tpr_drop": 0.009524,
+          "f1_score": 0.810256,
+          "tpr_female": 0.685185,
+          "tpr_male": 0.8
+        },
+        {
+          "model_id": "reweighing_reg_a1.5",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.741784,
+          "precision_dropout": 0.897727,
+          "caseload_pct": 0.323529,
+          "eo_tpr_diff": 0.096032,
+          "max_tpr_drop": 0.019048,
+          "f1_score": 0.812339,
+          "tpr_female": 0.694444,
+          "tpr_male": 0.790476
+        },
+        {
+          "model_id": "reweighing_reg_a2.0",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.737089,
+          "precision_dropout": 0.907514,
+          "caseload_pct": 0.318015,
+          "eo_tpr_diff": 0.067725,
+          "max_tpr_drop": 0.038095,
+          "f1_score": 0.813472,
+          "tpr_female": 0.703704,
+          "tpr_male": 0.771429
+        },
+        {
+          "model_id": "reweighing_reg_a2.5",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.7277,
+          "precision_dropout": 0.906433,
+          "caseload_pct": 0.314338,
+          "eo_tpr_diff": 0.086243,
+          "max_tpr_drop": 0.038095,
+          "f1_score": 0.807292,
+          "tpr_female": 0.685185,
+          "tpr_male": 0.771429
+        },
+        {
+          "model_id": "reweighing_reg_a3.0",
+          "scenario": "reweighing",
+          "eligible": true,
+          "recall_dropout": 0.737089,
+          "precision_dropout": 0.907514,
+          "caseload_pct": 0.318015,
+          "eo_tpr_diff": 0.086508,
+          "max_tpr_drop": 0.028571,
+          "f1_score": 0.813472,
+          "tpr_female": 0.694444,
+          "tpr_male": 0.780952
+        },
+        {
           "model_id": "gridsearch_0",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.413146,
-          "precision_dropout": 0.785714,
-          "caseload_pct": 0.205882,
-          "eo_tpr_diff": 0.044709,
-          "max_tpr_drop": 0.419048,
-          "f1_score": 0.541538,
-          "tpr_female": 0.435185,
-          "tpr_male": 0.390476
+          "recall_dropout": 0.502347,
+          "precision_dropout": 0.810606,
+          "caseload_pct": 0.242647,
+          "eo_tpr_diff": 0.089153,
+          "max_tpr_drop": 0.352381,
+          "f1_score": 0.62029,
+          "tpr_female": 0.546296,
+          "tpr_male": 0.457143
         },
         {
           "model_id": "gridsearch_1",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.408451,
-          "precision_dropout": 0.805556,
-          "caseload_pct": 0.198529,
-          "eo_tpr_diff": 0.054233,
-          "max_tpr_drop": 0.428571,
-          "f1_score": 0.542056,
-          "tpr_female": 0.435185,
-          "tpr_male": 0.380952
+          "recall_dropout": 0.507042,
+          "precision_dropout": 0.818182,
+          "caseload_pct": 0.242647,
+          "eo_tpr_diff": 0.098413,
+          "max_tpr_drop": 0.352381,
+          "f1_score": 0.626087,
+          "tpr_female": 0.555556,
+          "tpr_male": 0.457143
         },
         {
           "model_id": "gridsearch_2",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.422535,
-          "precision_dropout": 0.79646,
-          "caseload_pct": 0.207721,
-          "eo_tpr_diff": 0.011905,
-          "max_tpr_drop": 0.380952,
-          "f1_score": 0.552147,
-          "tpr_female": 0.416667,
-          "tpr_male": 0.428571
+          "recall_dropout": 0.497653,
+          "precision_dropout": 0.821705,
+          "caseload_pct": 0.237132,
+          "eo_tpr_diff": 0.079894,
+          "max_tpr_drop": 0.352381,
+          "f1_score": 0.619883,
+          "tpr_female": 0.537037,
+          "tpr_male": 0.457143
         },
         {
           "model_id": "gridsearch_3",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.422535,
-          "precision_dropout": 0.841121,
-          "caseload_pct": 0.196691,
-          "eo_tpr_diff": 0.044444,
-          "max_tpr_drop": 0.409524,
-          "f1_score": 0.5625,
-          "tpr_female": 0.444444,
-          "tpr_male": 0.4
+          "recall_dropout": 0.553991,
+          "precision_dropout": 0.867647,
+          "caseload_pct": 0.25,
+          "eo_tpr_diff": 0.015608,
+          "max_tpr_drop": 0.247619,
+          "f1_score": 0.676218,
+          "tpr_female": 0.546296,
+          "tpr_male": 0.561905
         },
         {
           "model_id": "gridsearch_4",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.43662,
-          "precision_dropout": 0.815789,
-          "caseload_pct": 0.209559,
-          "eo_tpr_diff": 0.015873,
-          "max_tpr_drop": 0.380952,
-          "f1_score": 0.568807,
-          "tpr_female": 0.444444,
-          "tpr_male": 0.428571
+          "recall_dropout": 0.596244,
+          "precision_dropout": 0.907143,
+          "caseload_pct": 0.257353,
+          "eo_tpr_diff": 0.02619,
+          "max_tpr_drop": 0.2,
+          "f1_score": 0.719547,
+          "tpr_female": 0.583333,
+          "tpr_male": 0.609524
         },
         {
           "model_id": "gridsearch_5",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.483568,
-          "precision_dropout": 0.865546,
-          "caseload_pct": 0.21875,
-          "eo_tpr_diff": 0.052116,
-          "max_tpr_drop": 0.352381,
-          "f1_score": 0.620482,
-          "tpr_female": 0.509259,
-          "tpr_male": 0.457143
+          "recall_dropout": 0.647887,
+          "precision_dropout": 0.938776,
+          "caseload_pct": 0.270221,
+          "eo_tpr_diff": 0.037037,
+          "max_tpr_drop": 0.142857,
+          "f1_score": 0.766667,
+          "tpr_female": 0.62963,
+          "tpr_male": 0.666667
         },
         {
           "model_id": "gridsearch_6",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.483568,
-          "precision_dropout": 0.903509,
-          "caseload_pct": 0.209559,
-          "eo_tpr_diff": 0.01455,
-          "max_tpr_drop": 0.333333,
-          "f1_score": 0.629969,
-          "tpr_female": 0.490741,
-          "tpr_male": 0.47619
+          "recall_dropout": 0.690141,
+          "precision_dropout": 0.91875,
+          "caseload_pct": 0.294118,
+          "eo_tpr_diff": 0.066402,
+          "max_tpr_drop": 0.085714,
+          "f1_score": 0.788204,
+          "tpr_female": 0.657407,
+          "tpr_male": 0.72381
         },
         {
           "model_id": "gridsearch_7",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.619718,
-          "precision_dropout": 0.910345,
-          "caseload_pct": 0.266544,
-          "eo_tpr_diff": 0.036243,
-          "max_tpr_drop": 0.171429,
-          "f1_score": 0.73743,
-          "tpr_female": 0.601852,
-          "tpr_male": 0.638095
+          "recall_dropout": 0.699531,
+          "precision_dropout": 0.91411,
+          "caseload_pct": 0.299632,
+          "eo_tpr_diff": 0.08545,
+          "max_tpr_drop": 0.066667,
+          "f1_score": 0.792553,
+          "tpr_female": 0.657407,
+          "tpr_male": 0.742857
         },
         {
           "model_id": "gridsearch_8",
           "scenario": "gridsearch",
-          "eligible": false,
-          "recall_dropout": 0.685446,
-          "precision_dropout": 0.918239,
-          "caseload_pct": 0.292279,
-          "eo_tpr_diff": 0.094444,
-          "max_tpr_drop": 0.07619,
-          "f1_score": 0.784946,
-          "tpr_female": 0.638889,
-          "tpr_male": 0.733333
+          "eligible": true,
+          "recall_dropout": 0.71831,
+          "precision_dropout": 0.916168,
+          "caseload_pct": 0.306985,
+          "eo_tpr_diff": 0.123545,
+          "max_tpr_drop": 0.028571,
+          "f1_score": 0.805263,
+          "tpr_female": 0.657407,
+          "tpr_male": 0.780952
         },
         {
           "model_id": "gridsearch_9",
           "scenario": "gridsearch",
           "eligible": true,
-          "recall_dropout": 0.751174,
-          "precision_dropout": 0.860215,
-          "caseload_pct": 0.341912,
-          "eo_tpr_diff": 0.133862,
-          "max_tpr_drop": 0.0,
-          "f1_score": 0.802005,
+          "recall_dropout": 0.737089,
+          "precision_dropout": 0.892045,
+          "caseload_pct": 0.323529,
+          "eo_tpr_diff": 0.105291,
+          "max_tpr_drop": 0.019048,
+          "f1_score": 0.807198,
           "tpr_female": 0.685185,
-          "tpr_male": 0.819048
+          "tpr_male": 0.790476
         },
         {
           "model_id": "gridsearch_10",
           "scenario": "gridsearch",
           "eligible": true,
-          "recall_dropout": 0.746479,
-          "precision_dropout": 0.86413,
-          "caseload_pct": 0.338235,
-          "eo_tpr_diff": 0.124339,
-          "max_tpr_drop": 0.0,
-          "f1_score": 0.801008,
+          "recall_dropout": 0.741784,
+          "precision_dropout": 0.872928,
+          "caseload_pct": 0.332721,
+          "eo_tpr_diff": 0.114815,
+          "max_tpr_drop": 0.009524,
+          "f1_score": 0.80203,
           "tpr_female": 0.685185,
-          "tpr_male": 0.809524
+          "tpr_male": 0.8
         },
         {
           "model_id": "gridsearch_11",
           "scenario": "gridsearch",
           "eligible": true,
-          "recall_dropout": 0.755869,
-          "precision_dropout": 0.87027,
-          "caseload_pct": 0.340074,
-          "eo_tpr_diff": 0.124603,
-          "max_tpr_drop": 0.0,
-          "f1_score": 0.809045,
-          "tpr_female": 0.694444,
-          "tpr_male": 0.819048
+          "recall_dropout": 0.737089,
+          "precision_dropout": 0.867403,
+          "caseload_pct": 0.332721,
+          "eo_tpr_diff": 0.105291,
+          "max_tpr_drop": 0.019048,
+          "f1_score": 0.796954,
+          "tpr_female": 0.685185,
+          "tpr_male": 0.790476
         },
         {
           "model_id": "gridsearch_12",
           "scenario": "gridsearch",
-          "eligible": false,
-          "recall_dropout": 0.680751,
-          "precision_dropout": 0.900621,
-          "caseload_pct": 0.295956,
-          "eo_tpr_diff": 0.14127,
-          "max_tpr_drop": 0.074074,
-          "f1_score": 0.775401,
-          "tpr_female": 0.611111,
-          "tpr_male": 0.752381
+          "eligible": true,
+          "recall_dropout": 0.723005,
+          "precision_dropout": 0.88,
+          "caseload_pct": 0.321691,
+          "eo_tpr_diff": 0.114286,
+          "max_tpr_drop": 0.028571,
+          "f1_score": 0.793814,
+          "tpr_female": 0.666667,
+          "tpr_male": 0.780952
         },
         {
           "model_id": "gridsearch_13",
           "scenario": "gridsearch",
-          "eligible": false,
-          "recall_dropout": 0.568075,
-          "precision_dropout": 0.896296,
-          "caseload_pct": 0.248162,
-          "eo_tpr_diff": 0.175661,
-          "max_tpr_drop": 0.203704,
-          "f1_score": 0.695402,
-          "tpr_female": 0.481481,
-          "tpr_male": 0.657143
+          "eligible": true,
+          "recall_dropout": 0.713615,
+          "precision_dropout": 0.853933,
+          "caseload_pct": 0.327206,
+          "eo_tpr_diff": 0.132804,
+          "max_tpr_drop": 0.037037,
+          "f1_score": 0.777494,
+          "tpr_female": 0.648148,
+          "tpr_male": 0.780952
         },
         {
           "model_id": "gridsearch_14",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.516432,
-          "precision_dropout": 0.88,
-          "caseload_pct": 0.229779,
-          "eo_tpr_diff": 0.221164,
-          "max_tpr_drop": 0.277778,
-          "f1_score": 0.650888,
-          "tpr_female": 0.407407,
-          "tpr_male": 0.628571
+          "recall_dropout": 0.671362,
+          "precision_dropout": 0.856287,
+          "caseload_pct": 0.306985,
+          "eo_tpr_diff": 0.178571,
+          "max_tpr_drop": 0.101852,
+          "f1_score": 0.752632,
+          "tpr_female": 0.583333,
+          "tpr_male": 0.761905
         },
         {
           "model_id": "gridsearch_15",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.469484,
-          "precision_dropout": 0.854701,
-          "caseload_pct": 0.215074,
-          "eo_tpr_diff": 0.182275,
-          "max_tpr_drop": 0.305556,
-          "f1_score": 0.606061,
-          "tpr_female": 0.37963,
-          "tpr_male": 0.561905
+          "recall_dropout": 0.657277,
+          "precision_dropout": 0.843373,
+          "caseload_pct": 0.305147,
+          "eo_tpr_diff": 0.187566,
+          "max_tpr_drop": 0.12037,
+          "f1_score": 0.738786,
+          "tpr_female": 0.564815,
+          "tpr_male": 0.752381
         },
         {
           "model_id": "gridsearch_16",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.446009,
-          "precision_dropout": 0.840708,
-          "caseload_pct": 0.207721,
-          "eo_tpr_diff": 0.209788,
-          "max_tpr_drop": 0.342593,
-          "f1_score": 0.582822,
-          "tpr_female": 0.342593,
-          "tpr_male": 0.552381
+          "recall_dropout": 0.638498,
+          "precision_dropout": 0.824242,
+          "caseload_pct": 0.303309,
+          "eo_tpr_diff": 0.187037,
+          "max_tpr_drop": 0.138889,
+          "f1_score": 0.719577,
+          "tpr_female": 0.546296,
+          "tpr_male": 0.733333
         },
         {
           "model_id": "gridsearch_17",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.422535,
-          "precision_dropout": 0.833333,
-          "caseload_pct": 0.198529,
-          "eo_tpr_diff": 0.274868,
-          "max_tpr_drop": 0.398148,
-          "f1_score": 0.560748,
-          "tpr_female": 0.287037,
-          "tpr_male": 0.561905
+          "recall_dropout": 0.615023,
+          "precision_dropout": 0.829114,
+          "caseload_pct": 0.290441,
+          "eo_tpr_diff": 0.21455,
+          "max_tpr_drop": 0.175926,
+          "f1_score": 0.706199,
+          "tpr_female": 0.509259,
+          "tpr_male": 0.72381
         },
         {
           "model_id": "gridsearch_18",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.441315,
-          "precision_dropout": 0.839286,
-          "caseload_pct": 0.205882,
-          "eo_tpr_diff": 0.275397,
-          "max_tpr_drop": 0.37963,
-          "f1_score": 0.578462,
-          "tpr_female": 0.305556,
-          "tpr_male": 0.580952
+          "recall_dropout": 0.600939,
+          "precision_dropout": 0.836601,
+          "caseload_pct": 0.28125,
+          "eo_tpr_diff": 0.204762,
+          "max_tpr_drop": 0.185185,
+          "f1_score": 0.699454,
+          "tpr_female": 0.5,
+          "tpr_male": 0.704762
         },
         {
           "model_id": "gridsearch_19",
           "scenario": "gridsearch",
           "eligible": false,
-          "recall_dropout": 0.43662,
-          "precision_dropout": 0.830357,
-          "caseload_pct": 0.205882,
-          "eo_tpr_diff": 0.265873,
-          "max_tpr_drop": 0.37963,
-          "f1_score": 0.572308,
-          "tpr_female": 0.305556,
-          "tpr_male": 0.571429
+          "recall_dropout": 0.596244,
+          "precision_dropout": 0.835526,
+          "caseload_pct": 0.279412,
+          "eo_tpr_diff": 0.195238,
+          "max_tpr_drop": 0.185185,
+          "f1_score": 0.69589,
+          "tpr_female": 0.5,
+          "tpr_male": 0.695238
         }
       ],
       "primary_val_metrics": {
-        "accuracy": 0.854779,
-        "precision_dropout": 0.86413,
-        "recall_dropout": 0.746479,
-        "f1_score": 0.801008,
-        "roc_auc": 0.904926,
-        "caseload_flagged": 184,
-        "caseload_pct": 0.338235,
-        "dp_diff": 0.258722,
-        "disparate_impact": 0.490727,
-        "eo_tpr_diff": 0.124339,
-        "eo_fpr_diff": 0.06171,
-        "eo_diff": 0.124339,
-        "max_tpr_drop": 0.0,
+        "accuracy": 0.867647,
+        "precision_dropout": 0.907514,
+        "recall_dropout": 0.737089,
+        "f1_score": 0.813472,
+        "roc_auc": 0.910366,
+        "caseload_flagged": 173,
+        "caseload_pct": 0.318015,
+        "dp_diff": 0.208047,
+        "disparate_impact": 0.542297,
+        "eo_tpr_diff": 0.067725,
+        "eo_fpr_diff": 0.000588,
+        "eo_diff": 0.067725,
+        "max_tpr_drop": 0.038095,
         "subgroup_metrics": {
           "Perempuan": {
             "gender_code": 0,
             "label": "Perempuan",
             "count": 357,
-            "selection_rate": 0.2493,
-            "tpr": 0.685185,
-            "fpr": 0.060241,
-            "tpr_delta_vs_baseline": 0.0
+            "selection_rate": 0.246499,
+            "tpr": 0.703704,
+            "fpr": 0.048193,
+            "tpr_delta_vs_baseline": 0.018519
           },
           "Laki-laki": {
             "gender_code": 1,
             "label": "Laki-laki",
             "count": 187,
-            "selection_rate": 0.508021,
-            "tpr": 0.809524,
-            "fpr": 0.121951,
-            "tpr_delta_vs_baseline": 0.0
+            "selection_rate": 0.454545,
+            "tpr": 0.771429,
+            "fpr": 0.04878,
+            "tpr_delta_vs_baseline": -0.038095
           }
         }
       }
     },
     "primary_candidate_test_summary": {
-      "model_id": "baseline",
-      "accuracy": 0.878899,
-      "precision_dropout": 0.862069,
-      "recall_dropout": 0.821596,
-      "f1_score": 0.841346,
-      "roc_auc": 0.928291,
-      "caseload_flagged": 203,
-      "caseload_pct": 0.372477,
-      "dp_diff": 0.292121,
-      "disparate_impact": 0.481898,
-      "eo_tpr_diff": 0.126455,
-      "eo_fpr_diff": 0.096386,
-      "eo_diff": 0.126455,
-      "max_tpr_drop": 0.0,
+      "model_id": "reweighing_reg_a2.0",
+      "accuracy": 0.893578,
+      "precision_dropout": 0.901554,
+      "recall_dropout": 0.816901,
+      "f1_score": 0.857143,
+      "roc_auc": 0.938409,
+      "caseload_flagged": 193,
+      "caseload_pct": 0.354128,
+      "dp_diff": 0.23893,
+      "disparate_impact": 0.532096,
+      "eo_tpr_diff": 0.023016,
+      "eo_fpr_diff": 0.068273,
+      "eo_diff": 0.068273,
+      "max_tpr_drop": 0.057143,
       "subgroups": {
         "Perempuan": {
           "gender_code": 0,
           "label": "Perempuan",
           "count": 357,
           "selection_rate": 0.271709,
-          "tpr": 0.759259,
-          "fpr": 0.060241,
-          "tpr_delta_vs_baseline": 0.0
+          "tpr": 0.805556,
+          "fpr": 0.040161,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.56383,
-          "tpr": 0.885714,
-          "fpr": 0.156627,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.510638,
+          "tpr": 0.828571,
+          "fpr": 0.108434,
+          "tpr_delta_vs_baseline": -0.057143
         }
       },
       "subgroup_metrics": {
@@ -497,24 +673,24 @@
           "label": "Perempuan",
           "count": 357,
           "selection_rate": 0.271709,
-          "tpr": 0.759259,
-          "fpr": 0.060241,
-          "tpr_delta_vs_baseline": 0.0
+          "tpr": 0.805556,
+          "fpr": 0.040161,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.56383,
-          "tpr": 0.885714,
-          "fpr": 0.156627,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.510638,
+          "tpr": 0.828571,
+          "fpr": 0.108434,
+          "tpr_delta_vs_baseline": -0.057143
         }
       },
-      "eo_tpr_ci_low": 0.024583,
-      "eo_tpr_ci_high": 0.232337,
-      "recall_ci_low": 0.77113,
-      "recall_ci_high": 0.874388
+      "eo_tpr_ci_low": 0.002023,
+      "eo_tpr_ci_high": 0.126616,
+      "recall_ci_low": 0.761463,
+      "recall_ci_high": 0.866667
     }
   },
   "model_comparison": {
@@ -576,41 +752,51 @@
       "eo_tpr_ci_low": 0.024583,
       "eo_tpr_ci_high": 0.232337,
       "recall_ci_low": 0.77113,
-      "recall_ci_high": 0.874388
+      "recall_ci_high": 0.874388,
+      "cv_metrics": {
+        "model_id": "baseline",
+        "alpha": null,
+        "is_regularized": false,
+        "cv_eo_tpr_diff": 0.061063,
+        "cv_eo_tpr_std": 0.029486,
+        "cv_recall": 0.79799,
+        "cv_precision": 0.890135,
+        "cv_f1": 0.841547
+      }
     },
     "reweighing": {
-      "model_id": "reweighing",
+      "model_id": "reweighing_reg_a2.0",
       "accuracy": 0.893578,
-      "precision_dropout": 0.885572,
-      "recall_dropout": 0.835681,
-      "f1_score": 0.859903,
-      "roc_auc": 0.925392,
-      "caseload_flagged": 201,
-      "caseload_pct": 0.368807,
-      "dp_diff": 0.265242,
-      "disparate_impact": 0.511122,
-      "eo_tpr_diff": 0.079894,
+      "precision_dropout": 0.901554,
+      "recall_dropout": 0.816901,
+      "f1_score": 0.857143,
+      "roc_auc": 0.938409,
+      "caseload_flagged": 193,
+      "caseload_pct": 0.354128,
+      "dp_diff": 0.23893,
+      "disparate_impact": 0.532096,
+      "eo_tpr_diff": 0.023016,
       "eo_fpr_diff": 0.068273,
-      "eo_diff": 0.079894,
-      "max_tpr_drop": 0.009524,
+      "eo_diff": 0.068273,
+      "max_tpr_drop": 0.057143,
       "subgroups": {
         "Perempuan": {
           "gender_code": 0,
           "label": "Perempuan",
           "count": 357,
-          "selection_rate": 0.277311,
-          "tpr": 0.796296,
-          "fpr": 0.052209,
-          "tpr_delta_vs_baseline": 0.037037
+          "selection_rate": 0.271709,
+          "tpr": 0.805556,
+          "fpr": 0.040161,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.542553,
-          "tpr": 0.87619,
-          "fpr": 0.120482,
-          "tpr_delta_vs_baseline": -0.009524
+          "selection_rate": 0.510638,
+          "tpr": 0.828571,
+          "fpr": 0.108434,
+          "tpr_delta_vs_baseline": -0.057143
         }
       },
       "subgroup_metrics": {
@@ -618,59 +804,71 @@
           "gender_code": 0,
           "label": "Perempuan",
           "count": 357,
-          "selection_rate": 0.277311,
-          "tpr": 0.796296,
-          "fpr": 0.052209,
-          "tpr_delta_vs_baseline": 0.037037
+          "selection_rate": 0.271709,
+          "tpr": 0.805556,
+          "fpr": 0.040161,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.542553,
-          "tpr": 0.87619,
-          "fpr": 0.120482,
-          "tpr_delta_vs_baseline": -0.009524
+          "selection_rate": 0.510638,
+          "tpr": 0.828571,
+          "fpr": 0.108434,
+          "tpr_delta_vs_baseline": -0.057143
         }
       },
-      "eo_tpr_ci_low": 0.005274,
-      "eo_tpr_ci_high": 0.178301,
-      "recall_ci_low": 0.779267,
-      "recall_ci_high": 0.886364
+      "eo_tpr_ci_low": 0.002023,
+      "eo_tpr_ci_high": 0.126616,
+      "recall_ci_low": 0.761463,
+      "recall_ci_high": 0.866667,
+      "alpha": 2.0,
+      "is_regularized": true,
+      "cv_metrics": {
+        "model_id": "reweighing_reg_a2.0",
+        "alpha": 2.0,
+        "is_regularized": true,
+        "cv_eo_tpr_diff": 0.035993,
+        "cv_eo_tpr_std": 0.023846,
+        "cv_recall": 0.761809,
+        "cv_precision": 0.907784,
+        "cv_f1": 0.828415
+      }
     },
     "gridsearch": {
-      "model_id": "gridsearch_10",
-      "accuracy": 0.878899,
-      "precision_dropout": 0.862069,
-      "recall_dropout": 0.821596,
-      "f1_score": 0.841346,
-      "roc_auc": 0.928291,
-      "caseload_flagged": 203,
-      "caseload_pct": 0.372477,
-      "dp_diff": 0.292121,
-      "disparate_impact": 0.481898,
-      "eo_tpr_diff": 0.126455,
-      "eo_fpr_diff": 0.096386,
-      "eo_diff": 0.126455,
-      "max_tpr_drop": 0.0,
+      "model_id": "gridsearch_9",
+      "accuracy": 0.904587,
+      "precision_dropout": 0.921466,
+      "recall_dropout": 0.826291,
+      "f1_score": 0.871287,
+      "roc_auc": 0.939038,
+      "caseload_flagged": 191,
+      "caseload_pct": 0.350459,
+      "dp_diff": 0.244532,
+      "disparate_impact": 0.521125,
+      "eo_tpr_diff": 0.042063,
+      "eo_fpr_diff": 0.052209,
+      "eo_diff": 0.052209,
+      "max_tpr_drop": 0.038095,
       "subgroups": {
         "Perempuan": {
           "gender_code": 0,
           "label": "Perempuan",
           "count": 357,
-          "selection_rate": 0.271709,
-          "tpr": 0.759259,
-          "fpr": 0.060241,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.266106,
+          "tpr": 0.805556,
+          "fpr": 0.032129,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.56383,
-          "tpr": 0.885714,
-          "fpr": 0.156627,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.510638,
+          "tpr": 0.847619,
+          "fpr": 0.084337,
+          "tpr_delta_vs_baseline": -0.038095
         }
       },
       "subgroup_metrics": {
@@ -678,26 +876,27 @@
           "gender_code": 0,
           "label": "Perempuan",
           "count": 357,
-          "selection_rate": 0.271709,
-          "tpr": 0.759259,
-          "fpr": 0.060241,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.266106,
+          "tpr": 0.805556,
+          "fpr": 0.032129,
+          "tpr_delta_vs_baseline": 0.046296
         },
         "Laki-laki": {
           "gender_code": 1,
           "label": "Laki-laki",
           "count": 188,
-          "selection_rate": 0.56383,
-          "tpr": 0.885714,
-          "fpr": 0.156627,
-          "tpr_delta_vs_baseline": 0.0
+          "selection_rate": 0.510638,
+          "tpr": 0.847619,
+          "fpr": 0.084337,
+          "tpr_delta_vs_baseline": -0.038095
         }
       },
-      "eo_tpr_ci_low": 0.024583,
-      "eo_tpr_ci_high": 0.232337,
-      "recall_ci_low": 0.77113,
-      "recall_ci_high": 0.874388,
-      "selected_grid_index": 10
+      "eo_tpr_ci_low": 0.002615,
+      "eo_tpr_ci_high": 0.142904,
+      "recall_ci_low": 0.771845,
+      "recall_ci_high": 0.873886,
+      "selected_grid_index": 9,
+      "is_regularized": true
     }
   },
   "subgroup_metrics": {
@@ -718,6 +917,185 @@
       "tpr": 0.885714,
       "fpr": 0.156627,
       "tpr_delta_vs_baseline": 0.0
+    }
+  },
+  "multi_dimensional_audit": {
+    "gender": {
+      "dimension_label": "Gender (Atribut Utama)",
+      "baseline": {
+        "dp_diff": 0.292121,
+        "disparate_impact": 0.481898,
+        "eo_tpr_diff": 0.126455,
+        "eo_fpr_diff": 0.096386,
+        "eo_diff": 0.126455,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Perempuan": {
+            "group_code": 0,
+            "label": "Perempuan",
+            "count": 357,
+            "selection_rate": 0.271709,
+            "tpr": 0.759259,
+            "fpr": 0.060241,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Laki-laki": {
+            "group_code": 1,
+            "label": "Laki-laki",
+            "count": 188,
+            "selection_rate": 0.56383,
+            "tpr": 0.885714,
+            "fpr": 0.156627,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      },
+      "active": {
+        "dp_diff": 0.292121,
+        "disparate_impact": 0.481898,
+        "eo_tpr_diff": 0.126455,
+        "eo_fpr_diff": 0.096386,
+        "eo_diff": 0.126455,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Perempuan": {
+            "group_code": 0,
+            "label": "Perempuan",
+            "count": 357,
+            "selection_rate": 0.271709,
+            "tpr": 0.759259,
+            "fpr": 0.060241,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Laki-laki": {
+            "group_code": 1,
+            "label": "Laki-laki",
+            "count": 188,
+            "selection_rate": 0.56383,
+            "tpr": 0.885714,
+            "fpr": 0.156627,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      }
+    },
+    "age_group": {
+      "dimension_label": "Kelompok Usia (Ambang 23 Tahun)",
+      "baseline": {
+        "dp_diff": 0.348021,
+        "disparate_impact": 0.425286,
+        "eo_tpr_diff": 0.139908,
+        "eo_fpr_diff": 0.107711,
+        "eo_diff": 0.139908,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Usia Muda (<23 thn)": {
+            "group_code": 0,
+            "label": "Usia Muda (<23 thn)",
+            "count": 365,
+            "selection_rate": 0.257534,
+            "tpr": 0.75,
+            "fpr": 0.061303,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Usia Dewasa (>=23 thn)": {
+            "group_code": 1,
+            "label": "Usia Dewasa (>=23 thn)",
+            "count": 180,
+            "selection_rate": 0.605556,
+            "tpr": 0.889908,
+            "fpr": 0.169014,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      },
+      "active": {
+        "dp_diff": 0.348021,
+        "disparate_impact": 0.425286,
+        "eo_tpr_diff": 0.139908,
+        "eo_fpr_diff": 0.107711,
+        "eo_diff": 0.139908,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Usia Muda (<23 thn)": {
+            "group_code": 0,
+            "label": "Usia Muda (<23 thn)",
+            "count": 365,
+            "selection_rate": 0.257534,
+            "tpr": 0.75,
+            "fpr": 0.061303,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Usia Dewasa (>=23 thn)": {
+            "group_code": 1,
+            "label": "Usia Dewasa (>=23 thn)",
+            "count": 180,
+            "selection_rate": 0.605556,
+            "tpr": 0.889908,
+            "fpr": 0.169014,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      }
+    },
+    "displaced": {
+      "dimension_label": "Status Perantau (Displaced)",
+      "baseline": {
+        "dp_diff": 0.255482,
+        "disparate_impact": 0.490929,
+        "eo_tpr_diff": 0.210157,
+        "eo_fpr_diff": 0.05525,
+        "eo_diff": 0.210157,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Tidak Merantau (Lokal)": {
+            "group_code": 0,
+            "label": "Tidak Merantau (Lokal)",
+            "count": 269,
+            "selection_rate": 0.501859,
+            "tpr": 0.901515,
+            "fpr": 0.116788,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Merantau (Displaced)": {
+            "group_code": 1,
+            "label": "Merantau (Displaced)",
+            "count": 276,
+            "selection_rate": 0.246377,
+            "tpr": 0.691358,
+            "fpr": 0.061538,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      },
+      "active": {
+        "dp_diff": 0.255482,
+        "disparate_impact": 0.490929,
+        "eo_tpr_diff": 0.210157,
+        "eo_fpr_diff": 0.05525,
+        "eo_diff": 0.210157,
+        "max_tpr_drop": 0.0,
+        "subgroups": {
+          "Tidak Merantau (Lokal)": {
+            "group_code": 0,
+            "label": "Tidak Merantau (Lokal)",
+            "count": 269,
+            "selection_rate": 0.501859,
+            "tpr": 0.901515,
+            "fpr": 0.116788,
+            "tpr_delta_vs_baseline": 0.0
+          },
+          "Merantau (Displaced)": {
+            "group_code": 1,
+            "label": "Merantau (Displaced)",
+            "count": 276,
+            "selection_rate": 0.246377,
+            "tpr": 0.691358,
+            "fpr": 0.061538,
+            "tpr_delta_vs_baseline": 0.0
+          }
+        }
+      }
     }
   }
 }

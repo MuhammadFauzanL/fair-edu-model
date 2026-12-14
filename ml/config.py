@@ -132,6 +132,33 @@ LGBM_PARAMS: dict[str, Any] = {
     "verbosity": -1,
 }
 
+# Hyperparameter regularisasi tervalidasi untuk mengurangi overfitting & menstabilkan bias
+LGBM_REGULARIZED_PARAMS: dict[str, Any] = {
+    **LGBM_PARAMS,
+    "max_depth": 3,
+    "num_leaves": 7,
+    "min_child_samples": 40,
+    "reg_lambda": 5.0,
+    "learning_rate": 0.05,
+    "n_estimators": 120,
+}
+
+REWEIGHING_ALPHAS: tuple[float, ...] = (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)
+CV_N_SPLITS: int = 5
+
+# Dimensi audit tambahan (diisolasi dari fitur prediksi jika bukan fitur Semester 1)
+AGE_ADULT_THRESHOLD: int = 23
+AGE_GROUP_LABELS: dict[int, str] = {
+    0: "Usia Muda (<23 thn)",
+    1: "Usia Dewasa (>=23 thn)",
+}
+DISPLACED_COLUMN: str = "Displaced"
+DISPLACED_UCI_METADATA_DESC: str = "1 – yes 0 – no"
+DISPLACED_LABELS: dict[int, str] = {
+    0: "Tidak Merantau (Lokal)",
+    1: "Merantau (Displaced)",
+}
+
 GRIDSEARCH_GRID_SIZE: int = 20
 BOOTSTRAP_N_RESAMPLES: int = 1000
 DECISION_THRESHOLD: float = 0.50

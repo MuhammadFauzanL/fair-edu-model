@@ -124,6 +124,82 @@ def compute_point_metrics(
     }
 
 
+def compute_dimension_audit(
+    y_true: pd.Series | np.ndarray,
+    y_pred: pd.Series | np.ndarray,
+    group_values: pd.Series | np.ndarray,
+    group_labels: dict[int, str],
+    baseline_tpr_by_group: dict[int, float] | None = None,
+) -> dict[str, Any]:
+    """Menghitung metrik keadilan komprehensif untuk dimensi audit tambahan (Usia/Displaced/Gender)."""
+    y_t = np.asarray(y_true, dtype=int)
+    y_p = np.asarray(y_pred, dtype=int)
+    g_arr = np.asarray(group_values, dtype=int)
+
+    mf = MetricFrame(
+        metrics={
+            "count": count,
+            "selection_rate": selection_rate,
+            "tpr": true_positive_rate,
+            "fpr": false_positive_rate,
+        },
+        y_true=y_t,
+        y_pred=y_p,
+        sensitive_features=g_arr,
+    )
+
+    dp_diff = float(demographic_parity_difference(y_t, y_p, sensitive_features=g_arr))
+    disparate_impact = (
+        0.0
+        if np.sum(y_p == 1) == 0
+        else float(demographic_parity_ratio(y_t, y_p, sensitive_features=g_arr))
+    )
+    eo_tpr_diff = float(true_positive_rate_difference(y_t, y_p, sensitive_features=g_arr))
+    eo_fpr_diff = float(false_positive_rate_difference(y_t, y_p, sensitive_features=g_arr))
+    eo_diff = float(equalized_odds_difference(y_t, y_p, sensitive_features=g_arr))
+
+    subgroups: dict[str, dict[str, Any]] = {}
+    tpr_by_group: dict[int, float] = {}
+    tpr_drops: list[float] = []
+
+    for g_raw in sorted(mf.by_group.index.tolist()):
+        g_code = int(g_raw)
+        g_label = group_labels.get(g_code, f"Group_{g_code}")
+        row = mf.by_group.loc[g_raw]
+        g_tpr = float(row["tpr"])
+        g_fpr = float(row["fpr"])
+        g_sel = float(row["selection_rate"])
+        g_cnt = int(row["count"])
+        tpr_by_group[g_code] = g_tpr
+
+        if baseline_tpr_by_group is not None and g_code in baseline_tpr_by_group:
+            delta_vs_base = g_tpr - float(baseline_tpr_by_group[g_code])
+            tpr_drops.append(max(0.0, float(baseline_tpr_by_group[g_code]) - g_tpr))
+        else:
+            delta_vs_base = 0.0
+
+        subgroups[g_label] = {
+            "group_code": g_code,
+            "label": g_label,
+            "count": g_cnt,
+            "selection_rate": round(g_sel, 6),
+            "tpr": round(g_tpr, 6),
+            "fpr": round(g_fpr, 6),
+            "tpr_delta_vs_baseline": round(delta_vs_base, 6),
+        }
+
+    return {
+        "dp_diff": round(dp_diff, 6),
+        "disparate_impact": round(disparate_impact, 6),
+        "eo_tpr_diff": round(eo_tpr_diff, 6),
+        "eo_fpr_diff": round(eo_fpr_diff, 6),
+        "eo_diff": round(eo_diff, 6),
+        "max_tpr_drop": round(float(max(tpr_drops)) if tpr_drops else 0.0, 6),
+        "tpr_by_group": tpr_by_group,
+        "subgroups": subgroups,
+    }
+
+
 def compute_bootstrap_ci(
     y_true: pd.Series | np.ndarray,
     y_pred: pd.Series | np.ndarray,

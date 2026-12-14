@@ -14,11 +14,16 @@ import joblib
 import numpy as np
 import pandas as pd
 import shap
+from fairlearn.metrics import true_positive_rate_difference
 from fairlearn.reductions import GridSearch, TruePositiveRateParity
 from lightgbm import LGBMClassifier
+from sklearn.metrics import f1_score, precision_score, recall_score
+from sklearn.model_selection import StratifiedKFold
 
 from ml.config import (
     ACTIVE_MODEL_PATH,
+    AGE_ADULT_THRESHOLD,
+    AGE_GROUP_LABELS,
     ARTIFACTS_DIR,
     AUDIT_METRICS_PATH,
     BASELINE_MODEL_PATH,
@@ -26,7 +31,11 @@ from ml.config import (
     COMPARISON_SAMPLES_PATH,
     CONFIG_FILE_PATH,
     CROSS_COLUMN_CONSTRAINTS,
+    CV_N_SPLITS,
     DATA_DIR,
+    DISPLACED_COLUMN,
+    DISPLACED_LABELS,
+    DISPLACED_UCI_METADATA_DESC,
     FEATURE_SCHEMA_PATH,
     FEATURE_UI_SPECS,
     FINANCIAL_TEMPORAL_NOTE,
@@ -34,17 +43,19 @@ from ml.config import (
     GENDER_UCI_METADATA_DESC,
     GRIDSEARCH_GRID_SIZE,
     LGBM_PARAMS,
+    LGBM_REGULARIZED_PARAMS,
     MAX_CASELOAD_PCT,
     MAX_TPR_DROP,
     MIN_PRECISION,
     MIN_RECALL,
     PROXY_DISCLAIMER,
     RANDOM_SEED,
+    REWEIGHING_ALPHAS,
     SEED_CSV_PATH,
     SELECTED_FEATURES,
 )
 from ml.ethics_gate import evaluate_ethics_gate, select_candidate_on_validation
-from ml.metrics import compute_bootstrap_ci, compute_point_metrics
+from ml.metrics import compute_bootstrap_ci, compute_dimension_audit, compute_point_metrics
 from ml.preprocessing import (
     PreparedDataset,
     load_and_prepare_dataset,
@@ -230,6 +241,56 @@ def _format_comparison_entry(
     return entry
 
 
+def _evaluate_train_cv(
+    model_id: str,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    a_train: pd.Series,
+    params: dict[str, Any],
+    *,
+    alpha: float | None = None,
+    is_regularized: bool = False,
+) -> dict[str, Any]:
+    """Menjalankan 5-Fold Stratified Cross-Validation murni pada Train Set."""
+    y_arr = y_train.to_numpy(dtype=int)
+    a_arr = a_train.to_numpy(dtype=int)
+    strata = y_arr * 2 + a_arr
+    skf = StratifiedKFold(n_splits=CV_N_SPLITS, shuffle=True, random_state=RANDOM_SEED)
+
+    oof_pred = np.zeros(len(y_arr), dtype=int)
+    fold_gaps: list[float] = []
+    for tr_idx, va_idx in skf.split(X_train, strata):
+        est = LGBMClassifier(**params)
+        if alpha is not None:
+            w_fold = compute_reweighing_weights(y_arr[tr_idx], a_arr[tr_idx], alpha=alpha)
+            est.fit(X_train.iloc[tr_idx], y_arr[tr_idx], sample_weight=w_fold)
+        else:
+            est.fit(X_train.iloc[tr_idx], y_arr[tr_idx])
+        fold_pred = np.asarray(est.predict(X_train.iloc[va_idx]), dtype=int)
+        oof_pred[va_idx] = fold_pred
+        fold_gaps.append(
+            float(true_positive_rate_difference(y_arr[va_idx], fold_pred, sensitive_features=a_arr[va_idx]))
+        )
+
+    return {
+        "model_id": model_id,
+        "alpha": alpha,
+        "is_regularized": is_regularized,
+        "cv_eo_tpr_diff": round(
+            float(true_positive_rate_difference(y_arr, oof_pred, sensitive_features=a_arr)), 6
+        ),
+        "cv_eo_tpr_std": round(float(np.std(fold_gaps)), 6),
+        "cv_recall": round(float(recall_score(y_arr, oof_pred, zero_division=0)), 6),
+        "cv_precision": round(float(precision_score(y_arr, oof_pred, zero_division=0)), 6),
+        "cv_f1": round(float(f1_score(y_arr, oof_pred, zero_division=0)), 6),
+    }
+
+
+def _strip_internal_audit_keys(dim_audit: dict[str, Any]) -> dict[str, Any]:
+    """Menghapus kunci internal bertipe int (tpr_by_group) sebelum serialisasi JSON."""
+    return {k: v for k, v in dim_audit.items() if k != "tpr_by_group"}
+
+
 def run_training_pipeline() -> dict[str, Any]:
     """Menjalankan pelatihan end-to-end dan menghasilkan 5 berkas handoff wajib."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -240,16 +301,80 @@ def run_training_pipeline() -> dict[str, Any]:
     save_seed_csv(dataset.seed_df, SEED_CSV_PATH)
     save_feature_schema(dataset.feature_schema, FEATURE_SCHEMA_PATH)
 
-    # 2. Pelatihan 3 Skenario Model di Train Set
+    # 2. Pelatihan 3 Skenario Model di Train Set + 5-Fold Stratified CV
     baseline_model = LGBMClassifier(**LGBM_PARAMS)
     baseline_model.fit(dataset.X_train, dataset.y_train)
 
-    reweighing_weights = compute_reweighing_weights(dataset.y_train, dataset.a_train)
-    reweighing_model = LGBMClassifier(**LGBM_PARAMS)
-    reweighing_model.fit(dataset.X_train, dataset.y_train, sample_weight=reweighing_weights)
+    cv_selection_summary: list[dict[str, Any]] = [
+        _evaluate_train_cv(
+            "baseline",
+            dataset.X_train,
+            dataset.y_train,
+            dataset.a_train,
+            LGBM_PARAMS,
+            alpha=None,
+            is_regularized=False,
+        )
+    ]
+
+    reweighing_candidates: list[dict[str, Any]] = []
+
+    reweighing_weights_std = compute_reweighing_weights(
+        dataset.y_train, dataset.a_train, alpha=1.0
+    )
+    reweighing_model_std = LGBMClassifier(**LGBM_PARAMS)
+    reweighing_model_std.fit(
+        dataset.X_train, dataset.y_train, sample_weight=reweighing_weights_std
+    )
+    cv_std = _evaluate_train_cv(
+        "reweighing_std",
+        dataset.X_train,
+        dataset.y_train,
+        dataset.a_train,
+        LGBM_PARAMS,
+        alpha=1.0,
+        is_regularized=False,
+    )
+    cv_selection_summary.append(cv_std)
+    reweighing_candidates.append(
+        {
+            "model_id": "reweighing_std",
+            "scenario": "reweighing",
+            "alpha": 1.0,
+            "is_regularized": False,
+            "cv_metrics": cv_std,
+            "estimator": reweighing_model_std,
+        }
+    )
+
+    for alpha in REWEIGHING_ALPHAS:
+        rew_id = f"reweighing_reg_a{alpha:.1f}"
+        w_alpha = compute_reweighing_weights(dataset.y_train, dataset.a_train, alpha=alpha)
+        rew_est = LGBMClassifier(**LGBM_REGULARIZED_PARAMS)
+        rew_est.fit(dataset.X_train, dataset.y_train, sample_weight=w_alpha)
+        cv_reg = _evaluate_train_cv(
+            rew_id,
+            dataset.X_train,
+            dataset.y_train,
+            dataset.a_train,
+            LGBM_REGULARIZED_PARAMS,
+            alpha=alpha,
+            is_regularized=True,
+        )
+        cv_selection_summary.append(cv_reg)
+        reweighing_candidates.append(
+            {
+                "model_id": rew_id,
+                "scenario": "reweighing",
+                "alpha": alpha,
+                "is_regularized": True,
+                "cv_metrics": cv_reg,
+                "estimator": rew_est,
+            }
+        )
 
     grid_search = GridSearch(
-        estimator=LGBMClassifier(**LGBM_PARAMS),
+        estimator=LGBMClassifier(**LGBM_REGULARIZED_PARAMS),
         constraints=TruePositiveRateParity(),
         grid_size=GRIDSEARCH_GRID_SIZE,
     )
@@ -282,22 +407,21 @@ def run_training_pipeline() -> dict[str, Any]:
         }
     ]
 
-    rew_val_pred, rew_val_prob = _predict_binary_and_prob(reweighing_model, dataset.X_val)
-    rew_val_metrics = compute_point_metrics(
-        dataset.y_val,
-        rew_val_pred,
-        rew_val_prob,
-        dataset.a_val,
-        baseline_tpr_by_group=baseline_val_tpr_by_group,
-    )
-    val_candidates.append(
-        {
-            "model_id": "reweighing",
-            "scenario": "reweighing",
-            "estimator": reweighing_model,
-            "val_metrics": rew_val_metrics,
-        }
-    )
+    for rew_cand in reweighing_candidates:
+        r_pred, r_prob = _predict_binary_and_prob(rew_cand["estimator"], dataset.X_val)
+        r_metrics = compute_point_metrics(
+            dataset.y_val,
+            r_pred,
+            r_prob,
+            dataset.a_val,
+            baseline_tpr_by_group=baseline_val_tpr_by_group,
+        )
+        val_candidates.append(
+            {
+                **rew_cand,
+                "val_metrics": r_metrics,
+            }
+        )
 
     for idx, predictor in enumerate(grid_search.predictors_):
         g_pred, g_prob = _predict_binary_and_prob(predictor, dataset.X_val)
@@ -362,7 +486,12 @@ def run_training_pipeline() -> dict[str, Any]:
         baseline_tpr_by_group=baseline_test_tpr_by_group,
     )
 
-    rew_test_pred, rew_test_prob = _predict_binary_and_prob(reweighing_model, dataset.X_test)
+    best_rew_cand = val_selection["best_reweighing_candidate"]
+    if best_rew_cand is None:
+        raise RuntimeError("Skenario Reweighing tidak menghasilkan kandidat sama sekali.")
+    rew_test_pred, rew_test_prob = _predict_binary_and_prob(
+        best_rew_cand["estimator"], dataset.X_test
+    )
     rew_test_metrics = compute_point_metrics(
         dataset.y_test,
         rew_test_pred,
@@ -417,7 +546,7 @@ def run_training_pipeline() -> dict[str, Any]:
         # atau hitung tepat sekali untuk kandidat terpilih.
         if primary_candidate_name == "baseline":
             primary_test_pred, primary_test_metrics = base_test_pred, base_test_metrics
-        elif primary_candidate_name == "reweighing":
+        elif primary_candidate_name == best_rew_cand["model_id"]:
             primary_test_pred, primary_test_metrics = rew_test_pred, rew_test_metrics
         elif primary_candidate_name == best_grid_cand["model_id"]:
             primary_test_pred, primary_test_metrics = grid_rep_pred, grid_rep_test_metrics
@@ -521,6 +650,38 @@ def run_training_pipeline() -> dict[str, Any]:
         json.dump(comparison_samples, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
+    # 8b. Audit Multi-Dimensi (Gender, Kelompok Usia, Status Perantau/Displaced) pada Test Set
+    if dataset.age_group_test is None or dataset.displaced_test is None:
+        raise RuntimeError("Atribut audit tambahan (age_group_test / displaced_test) tidak tersedia.")
+
+    dim_specs = [
+        ("gender", "Gender (Atribut Utama)", dataset.a_test, GENDER_LABELS),
+        (
+            "age_group",
+            f"Kelompok Usia (Ambang {AGE_ADULT_THRESHOLD} Tahun)",
+            dataset.age_group_test,
+            AGE_GROUP_LABELS,
+        ),
+        ("displaced", "Status Perantau (Displaced)", dataset.displaced_test, DISPLACED_LABELS),
+    ]
+    multi_dimensional_audit: dict[str, Any] = {}
+    for dim_key, dim_label, g_series, g_labels in dim_specs:
+        base_dim = compute_dimension_audit(
+            dataset.y_test, base_test_pred, g_series, g_labels
+        )
+        act_dim = compute_dimension_audit(
+            dataset.y_test,
+            active_test_pred,
+            g_series,
+            g_labels,
+            baseline_tpr_by_group=base_dim["tpr_by_group"],
+        )
+        multi_dimensional_audit[dim_key] = {
+            "dimension_label": dim_label,
+            "baseline": _strip_internal_audit_keys(base_dim),
+            "active": _strip_internal_audit_keys(act_dim),
+        }
+
     # 9. Susun & simpan artifacts/audit_metrics.json
     gate_details = {
         **gate_eval,
@@ -529,9 +690,11 @@ def run_training_pipeline() -> dict[str, Any]:
             "eligible_count": val_selection["eligible_count"],
             "has_eligible_candidate": val_selection["has_eligible_candidate"],
             "primary_candidate_id": primary_candidate_name,
+            "best_reweighing_id": best_rew_cand["model_id"],
             "best_gridsearch_id": best_grid_cand["model_id"],
             "fallback_candidate_id": "baseline",
             "selection_reason": val_selection["selection_reason"],
+            "cv_selection_summary": cv_selection_summary,
             "candidates_summary": candidates_summary,
             "primary_val_metrics": (
                 {
@@ -576,6 +739,15 @@ def run_training_pipeline() -> dict[str, Any]:
             "verified_matches_config": dataset.uci_gender_description == GENDER_UCI_METADATA_DESC,
             "labels": {str(k): v for k, v in GENDER_LABELS.items()},
         },
+        "displaced_mapping": {
+            "uci_metadata_description": dataset.uci_displaced_description,
+            "verified_matches_config": dataset.uci_displaced_description == DISPLACED_UCI_METADATA_DESC,
+            "labels": {str(k): v for k, v in DISPLACED_LABELS.items()},
+        },
+        "age_group_mapping": {
+            "threshold_years": AGE_ADULT_THRESHOLD,
+            "labels": {str(k): v for k, v in AGE_GROUP_LABELS.items()},
+        },
         "temporal_validity_note": FINANCIAL_TEMPORAL_NOTE,
         "proxy_disclaimer": PROXY_DISCLAIMER,
         "shap_contract": {
@@ -619,19 +791,33 @@ def run_training_pipeline() -> dict[str, Any]:
         "gate_details": gate_details,
         "model_comparison": {
             "baseline": _format_comparison_entry(
-                "baseline", base_test_metrics, bootstrap_ci=base_test_ci
+                "baseline",
+                base_test_metrics,
+                bootstrap_ci=base_test_ci,
+                extra={"cv_metrics": cv_selection_summary[0]},
             ),
             "reweighing": _format_comparison_entry(
-                "reweighing", rew_test_metrics, bootstrap_ci=rew_test_ci
+                str(best_rew_cand["model_id"]),
+                rew_test_metrics,
+                bootstrap_ci=rew_test_ci,
+                extra={
+                    "alpha": best_rew_cand.get("alpha", 1.0),
+                    "is_regularized": bool(best_rew_cand.get("is_regularized", False)),
+                    "cv_metrics": best_rew_cand.get("cv_metrics"),
+                },
             ),
             "gridsearch": _format_comparison_entry(
                 str(best_grid_cand["model_id"]),
                 grid_rep_test_metrics,
                 bootstrap_ci=grid_rep_test_ci,
-                extra={"selected_grid_index": int(best_grid_cand["grid_index"])},
+                extra={
+                    "selected_grid_index": int(best_grid_cand["grid_index"]),
+                    "is_regularized": True,
+                },
             ),
         },
         "subgroup_metrics": active_test_metrics["subgroup_metrics"],
+        "multi_dimensional_audit": multi_dimensional_audit,
     }
 
     with AUDIT_METRICS_PATH.open("w", encoding="utf-8") as f:

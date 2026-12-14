@@ -464,3 +464,33 @@ def test_handoff_artifacts_sha256_and_json_contract() -> None:
     comp = json.loads(COMPARISON_SAMPLES_PATH.read_text(encoding="utf-8"))
     assert isinstance(comp, list)
     assert 0 <= len(comp) <= 5
+
+    # Validasi kontrak Opsi B: multi_dimensional_audit & cv_selection_summary
+    val_sel = audit["gate_details"]["validation_selection"]
+    assert "cv_selection_summary" in val_sel
+    assert len(val_sel["cv_selection_summary"]) >= 7
+
+    multi_dim = audit["multi_dimensional_audit"]
+    assert set(multi_dim.keys()) == {"gender", "age_group", "displaced"}
+    for dim_key in ("gender", "age_group", "displaced"):
+        dim_entry = multi_dim[dim_key]
+        assert {"dimension_label", "baseline", "active"}.issubset(dim_entry.keys())
+        assert "subgroups" in dim_entry["active"]
+        assert len(dim_entry["active"]["subgroups"]) == 2
+
+
+def test_tunable_reweighing_alpha_and_validation() -> None:
+    """Memastikan parameter alpha pada compute_reweighing_weights menormalkan rata-rata ke 1.0."""
+    seed_df, _ = _load_seed_and_schema()
+    train_df = seed_df.loc[seed_df["split_group"] == "train"]
+    y_train = train_df["actual_label"].to_numpy(dtype=int)
+    a_train = train_df["gender_group"].to_numpy(dtype=int)
+
+    w_a2 = compute_reweighing_weights(y_train, a_train, alpha=2.0)
+    assert w_a2.shape == (2541,)
+    assert np.all(w_a2 > 0.0)
+    assert np.isclose(float(np.mean(w_a2)), 1.0, atol=1e-12)
+
+    for bad_alpha in (0.0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="alpha"):
+            compute_reweighing_weights(y_train, a_train, alpha=bad_alpha)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 
@@ -9,11 +11,17 @@ import pandas as pd
 def compute_reweighing_weights(
     y: pd.Series | np.ndarray,
     sensitive_features: pd.Series | np.ndarray,
+    alpha: float = 1.0,
 ) -> np.ndarray:
-    """Menghitung bobot sampel w(a, y) = [P(A=a) * P(Y=y)] / P(A=a, Y=y).
+    """Menghitung bobot sampel w(a, y) = [P(A=a) * P(Y=y)] / P(A=a, Y=y) dengan eksponen alpha.
 
-    Melempar ValueError apabila ditemukan sel kosong pada kombinasi (Gender, Target).
+    Melempar ValueError apabila ditemukan sel kosong pada kombinasi (Gender, Target)
+    atau apabila parameter alpha tidak bernilai positif berhingga.
     """
+    alpha_val = float(alpha)
+    if not math.isfinite(alpha_val) or alpha_val <= 0.0:
+        raise ValueError(f"Parameter alpha Reweighing harus > 0 dan berhingga, diterima {alpha!r}.")
+
     y_arr = np.asarray(y)
     a_arr = np.asarray(sensitive_features)
 
@@ -48,6 +56,10 @@ def compute_reweighing_weights(
             p_ay = n_ay / n_total
             weight_ay = (p_a * p_y) / p_ay
             weights[mask_ay] = weight_ay
+
+    if alpha_val != 1.0:
+        weights = np.power(weights, alpha_val)
+        weights = weights / float(np.mean(weights))
 
     if not np.all(weights > 0.0):
         raise ValueError("Terdapat bobot Reweighing yang tidak bernilai positif.")

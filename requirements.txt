@@ -21,3 +21,13 @@ fairlearn==0.15.0
 # --- [3] Khusus Pelatihan & Pengujian Lokal (Tidak wajib di container produksi FastAPI) ---
 ucimlrepo==0.0.7
 pytest==9.2.0
+
+# --- [4] Backend Web (FastAPI + SQLModel) & Frontend (Streamlit + Plotly) ---
+fastapi==0.168.0
+uvicorn==0.57.0
+sqlmodel==0.0.50
+pydantic==2.14.4
+streamlit==1.68.0
+plotly==7.2.0
+requests==2.34.2
+httpx==0.29.0

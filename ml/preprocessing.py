@@ -14,6 +14,8 @@ from sklearn.model_selection import train_test_split
 from ucimlrepo import fetch_ucirepo
 
 from ml.config import (
+    AGE_ADULT_THRESHOLD,
+    DISPLACED_COLUMN,
     DROPPED_TARGET_CLASS,
     FEATURE_SCHEMA_PATH,
     FEATURE_UI_SPECS,
@@ -46,6 +48,9 @@ class PreparedDataset:
     seed_df: pd.DataFrame
     feature_schema: list[dict[str, Any]]
     uci_gender_description: str
+    displaced_test: pd.Series | None = None
+    age_group_test: pd.Series | None = None
+    uci_displaced_description: str = ""
 
 
 def verify_uci_gender_metadata(variables_df: pd.DataFrame | None) -> str:
@@ -69,8 +74,28 @@ def verify_uci_gender_metadata(variables_df: pd.DataFrame | None) -> str:
     return desc
 
 
-def load_raw_uci_dataset() -> tuple[pd.DataFrame, pd.Series, str]:
-    """Mengunduh dataset resmi UCI ID 697 melalui ucimlrepo dan memvalidasi skema dasar."""
+def verify_uci_displaced_metadata(variables_df: pd.DataFrame | None) -> str:
+    """Memverifikasi pemetaan kode 0 dan 1 pada Displaced langsung dari metadata UCI."""
+    if not isinstance(variables_df, pd.DataFrame) or "name" not in variables_df.columns:
+        raise ValueError("Metadata variables dari ucimlrepo tidak tersedia atau tidak valid.")
+
+    disp_rows = variables_df.loc[variables_df["name"] == DISPLACED_COLUMN]
+    if disp_rows.empty:
+        raise ValueError(f"Variabel '{DISPLACED_COLUMN}' tidak ditemukan di metadata UCI.")
+
+    desc = str(disp_rows.iloc[0].get("description", "")).strip()
+    desc_lower = desc.lower()
+    has_no_zero = bool(re.search(r"\b0\s*[–\-:=]\s*no\b", desc_lower))
+    has_yes_one = bool(re.search(r"\b1\s*[–\-:=]\s*yes\b", desc_lower))
+    if not (has_no_zero and has_yes_one):
+        raise ValueError(
+            f"Deskripsi Displaced pada metadata UCI tidak sesuai harapan ('0=no, 1=yes'): {desc!r}"
+        )
+    return desc
+
+
+def fetch_raw_uci_with_metadata() -> tuple[pd.DataFrame, pd.Series, str, str]:
+    """Mengunduh dataset UCI ID 697 beserta verifikasi metadata Gender dan Displaced."""
     dataset = fetch_ucirepo(id=UCI_DATASET_ID)
     X_raw: pd.DataFrame = dataset.data.features.copy()
     targets_df: pd.DataFrame = dataset.data.targets.copy()
@@ -79,7 +104,15 @@ def load_raw_uci_dataset() -> tuple[pd.DataFrame, pd.Series, str]:
         raise ValueError(f"Diharapkan 1 kolom target, ditemukan {targets_df.shape[1]}")
     y_raw: pd.Series = targets_df.iloc[:, 0].copy()
 
-    gender_desc = verify_uci_gender_metadata(getattr(dataset, "variables", None))
+    variables_df = getattr(dataset, "variables", None)
+    gender_desc = verify_uci_gender_metadata(variables_df)
+    displaced_desc = verify_uci_displaced_metadata(variables_df)
+    return X_raw, y_raw, gender_desc, displaced_desc
+
+
+def load_raw_uci_dataset() -> tuple[pd.DataFrame, pd.Series, str]:
+    """Mengunduh dataset resmi UCI ID 697 melalui ucimlrepo dan memvalidasi skema dasar."""
+    X_raw, y_raw, gender_desc, _ = fetch_raw_uci_with_metadata()
     return X_raw, y_raw, gender_desc
 
 
@@ -226,9 +259,19 @@ def prepare_frozen_splits(
 
 def load_and_prepare_dataset() -> PreparedDataset:
     """Mengunduh UCI 697, membersihkan leakage, dan menyiapkan split beku 70/15/15."""
-    X_raw, y_raw, gender_desc = load_raw_uci_dataset()
+    X_raw, y_raw, gender_desc, displaced_desc = fetch_raw_uci_with_metadata()
     X_selected, y_bin, gender = filter_and_select_features(X_raw, y_raw)
-    return prepare_frozen_splits(X_selected, y_bin, gender, uci_gender_desc=gender_desc)
+    dataset = prepare_frozen_splits(X_selected, y_bin, gender, uci_gender_desc=gender_desc)
+
+    mask_binary = y_raw != DROPPED_TARGET_CLASS
+    displaced_bin = X_raw.loc[mask_binary, DISPLACED_COLUMN].astype(int).reset_index(drop=True)
+    test_indices = dataset.X_test.index
+    dataset.displaced_test = displaced_bin.iloc[test_indices].copy()
+    dataset.age_group_test = (
+        dataset.X_test["Age at enrollment"] >= AGE_ADULT_THRESHOLD
+    ).astype(int)
+    dataset.uci_displaced_description = displaced_desc
+    return dataset
 
 
 def save_seed_csv(seed_df: pd.DataFrame, path: Path = SEED_CSV_PATH) -> Path:

@@ -6,4 +6,7 @@ __pycache__/
 .ruff_cache/
 .env
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
+.streamlit/secrets.toml

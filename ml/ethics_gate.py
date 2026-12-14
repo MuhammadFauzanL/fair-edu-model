@@ -77,6 +77,17 @@ def select_candidate_on_validation(
     else:
         best_grid_cand = None
 
+    rew_cands = [c for c in candidates if c.get("scenario") == "reweighing"]
+    eligible_rew = [
+        c for c in rew_cands if _passes_validation_efficiency_and_anti_leveling(c["val_metrics"])
+    ]
+    if eligible_rew:
+        best_rew_cand = min(eligible_rew, key=_ranking_key)
+    elif rew_cands:
+        best_rew_cand = min(rew_cands, key=_ranking_key)
+    else:
+        best_rew_cand = None
+
     eligible = [
         c for c in candidates if _passes_validation_efficiency_and_anti_leveling(c["val_metrics"])
     ]
@@ -86,6 +97,7 @@ def select_candidate_on_validation(
             "has_eligible_candidate": False,
             "primary_candidate": None,
             "fallback_candidate": baseline_cand,
+            "best_reweighing_candidate": best_rew_cand,
             "best_gridsearch_candidate": best_grid_cand,
             "eligible_count": 0,
             "total_candidates": len(candidates),
@@ -106,6 +118,7 @@ def select_candidate_on_validation(
         "has_eligible_candidate": True,
         "primary_candidate": primary_cand,
         "fallback_candidate": baseline_cand,
+        "best_reweighing_candidate": best_rew_cand,
         "best_gridsearch_candidate": best_grid_cand,
         "eligible_count": len(eligible),
         "total_candidates": len(candidates),
