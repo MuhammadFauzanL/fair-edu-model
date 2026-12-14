@@ -31,6 +31,7 @@ IslamicRepo/
 │   ├── reweighing.py        # Implementasi mandiri Kamiran & Calders + validasi sel kosong
 │   ├── metrics.py           # Metrik performa, Fairlearn fairness (eo_diff), Bootstrap 95% CI
 │   ├── ethics_gate.py       # Seleksi Validation (termasuk cabang penyelamat) & 4 Hard Gate
+│   ├── inference.py         # Wrapper inferensi tervalidasi (payload JSON, TreeSHAP, error 422)
 │   └── train.py             # Orkestrasi pelatihan end-to-end & generator 5 berkas handoff
 ├── data/
 │   └── historical_students_seed.csv
@@ -42,7 +43,8 @@ IslamicRepo/
 │   └── feature_schema.json
 ├── tests/
 │   ├── __init__.py
-│   └── test_ml.py           # 9 unit test otomatis (kontrak schema, determinisme, TreeSHAP, gate)
+│   ├── test_ml.py           # 9 unit test otomatis (kontrak schema, determinisme, TreeSHAP, gate)
+│   └── test_inference.py    # 20 tes simulasi payload JSON, replay Test Set, & error handling
 ├── .python-version          # Pin Python 3.13.2
 ├── requirements.txt         # Pin pustaka (produksi FastAPI, opsional audit, training/dev)
 ├── HANDOFF_WEBSITE.md       # Kontrak integrasi lengkap untuk tim website
@@ -77,7 +79,7 @@ python -m uv pip install --python .venv\Scripts\python.exe -r requirements.txt
    ```
 3. **Pengujian Otomatis (`pytest`):**
    ```powershell
-   .venv\Scripts\python.exe -m pytest tests/test_ml.py -v
+   .venv\Scripts\python.exe -m pytest tests/ -v
    ```
 
 ---

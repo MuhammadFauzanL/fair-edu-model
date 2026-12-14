@@ -90,42 +90,22 @@ Dengan `shap==0.54.1` dan `lightgbm==4.7.0`:
 - Untuk inferensi tunggal Halaman 1 (`N = 1`), output berbentuk `(1, 10)`.
 - `shap==0.54.1` memunculkan `UserWarning` legacy (`"LightGBM binary classifier with TreeExplainer shap values output has changed to a list of ndarray"`) ke `stderr`, namun tipe kembalian aktual yang terverifikasi di runtime adalah `numpy.ndarray` 2D `(N, 10)` (bukan `list`).
 
-Contoh pola inferensi FastAPI minimal:
+Contoh pola inferensi FastAPI yang direkomendasikan (langsung memakai wrapper tervalidasi `ml/inference.py` agar urutan kolom, tipe `int64`, rentang nilai, `approved <= enrolled`, isolasi `Gender`, dan redaman `UserWarning` SHAP tertangani otomatis):
 ```python
-import joblib
-import pandas as pd
-import shap
+from fastapi import HTTPException
+from ml.inference import FairEduPredictor, PayloadValidationError
 
-MODEL = joblib.load("artifacts/active_model.joblib")
-EXPLAINER = shap.TreeExplainer(MODEL)
-FEATURE_COLS = [
-    "Curricular units 1st sem (approved)",
-    "Curricular units 1st sem (grade)",
-    "Curricular units 1st sem (enrolled)",
-    "Curricular units 1st sem (evaluations)",
-    "Tuition fees up to date",
-    "Scholarship holder",
-    "Debtor",
-    "Admission grade",
-    "Previous qualification (grade)",
-    "Age at enrollment",
-]
+# Muat sekali saat startup aplikasi (bukan per request)
+PREDICTOR = FairEduPredictor()
 
-def predict_with_shap(payload: dict) -> dict:
-    # Pastikan 3 kolom biner bertipe int (0/1), BUKAN category
-    df = pd.DataFrame([payload], columns=FEATURE_COLS)
-    for col in ("Tuition fees up to date", "Scholarship holder", "Debtor"):
-        df[col] = df[col].astype("int64")
-
-    prob_dropout = float(MODEL.predict_proba(df)[0, 1])
-    pred_label = int(MODEL.predict(df)[0])
-    shap_row = EXPLAINER.shap_values(df)[0]  # shape (10,) untuk Dropout=1
-    return {
-        "prediction": pred_label,
-        "risk_probability": prob_dropout,
-        "shap_values": dict(zip(FEATURE_COLS, [float(v) for v in shap_row])),
-    }
+def assess_endpoint_handler(payload: dict) -> dict:
+    try:
+        return PREDICTOR.predict_one(payload)
+    except PayloadValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors) from exc
 ```
+
+Catatan batas rentang historis: `artifacts/feature_schema.json` memakai `min`/`max` murni dari Train Set (`Previous qualification (grade)` `min=97.0`), sedangkan pada `data/historical_students_seed.csv` terdapat 2 baris historis di split non-train bernilai `95.0`. Untuk input formulir operasional baru gunakan bawaan `enforce_schema_bounds=True`; jika backend memutar ulang baris historis seed, kirim `enforce_schema_bounds=False`.
 
 ---
 
