@@ -1,0 +1,23 @@
+# ==============================================================================
+# FairEdu Auditor — Daftar Dependensi Terkunci
+# WAJIB Python 3.13.x (terverifikasi pada CPython 3.13.2; setel di .python-version
+# atau Dockerfile: python:3.13-slim) agar deserialisasi joblib.load() artefak
+# LightGBM pada backend FastAPI berjalan tanpa error.
+# python_requires: >=3.13,<3.14
+# ==============================================================================
+
+# --- [1] Runtime Inferensi Minimal FastAPI (Wajib Produksi) ---
+lightgbm==4.7.0
+scikit-learn==1.10.0
+shap==0.54.1
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+joblib==1.6.0
+
+# --- [2] Opsional Backend Audit (Hanya jika /api/v1/audit/evaluate menghitung ulang metrik) ---
+fairlearn==0.15.0
+
+# --- [3] Khusus Pelatihan & Pengujian Lokal (Tidak wajib di container produksi FastAPI) ---
+ucimlrepo==0.0.7
+pytest==9.2.0

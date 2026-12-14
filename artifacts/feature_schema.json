@@ -1,0 +1,129 @@
+[
+  {
+    "column_name": "Curricular units 1st sem (approved)",
+    "label_id": "Jumlah Mata Kuliah (Unit Kurikulum) Lulus Semester 1",
+    "dtype": "int",
+    "min": 0,
+    "max": 26,
+    "default_value": 5,
+    "options": null,
+    "constraint_note": "Curricular units 1st sem (approved) <= Curricular units 1st sem (enrolled)"
+  },
+  {
+    "column_name": "Curricular units 1st sem (grade)",
+    "label_id": "Rata-rata Nilai Semester 1 (Skala 0–20)",
+    "dtype": "float",
+    "min": 0.0,
+    "max": 18.875,
+    "default_value": 12.3333,
+    "options": null,
+    "constraint_note": null
+  },
+  {
+    "column_name": "Curricular units 1st sem (enrolled)",
+    "label_id": "Jumlah Mata Kuliah (Unit Kurikulum) Diambil Semester 1",
+    "dtype": "int",
+    "min": 0,
+    "max": 26,
+    "default_value": 6,
+    "options": null,
+    "constraint_note": "Curricular units 1st sem (approved) <= Curricular units 1st sem (enrolled)"
+  },
+  {
+    "column_name": "Curricular units 1st sem (evaluations)",
+    "label_id": "Jumlah Evaluasi/Ujian Diikuti Semester 1",
+    "dtype": "int",
+    "min": 0,
+    "max": 45,
+    "default_value": 8,
+    "options": null,
+    "constraint_note": null
+  },
+  {
+    "column_name": "Tuition fees up to date",
+    "label_id": "Status Pembayaran Biaya Kuliah Tepat Waktu",
+    "dtype": "category",
+    "min": 0,
+    "max": 1,
+    "default_value": 1,
+    "options": [
+      {
+        "value": 0,
+        "label": "Tidak / Menunggak"
+      },
+      {
+        "value": 1,
+        "label": "Ya / Tepat Waktu"
+      }
+    ],
+    "constraint_note": null
+  },
+  {
+    "column_name": "Scholarship holder",
+    "label_id": "Status Penerima Beasiswa",
+    "dtype": "category",
+    "min": 0,
+    "max": 1,
+    "default_value": 0,
+    "options": [
+      {
+        "value": 0,
+        "label": "Tidak"
+      },
+      {
+        "value": 1,
+        "label": "Ya"
+      }
+    ],
+    "constraint_note": null
+  },
+  {
+    "column_name": "Debtor",
+    "label_id": "Status Memiliki Tunggakan (Debitur)",
+    "dtype": "category",
+    "min": 0,
+    "max": 1,
+    "default_value": 0,
+    "options": [
+      {
+        "value": 0,
+        "label": "Tidak"
+      },
+      {
+        "value": 1,
+        "label": "Ya"
+      }
+    ],
+    "constraint_note": null
+  },
+  {
+    "column_name": "Admission grade",
+    "label_id": "Nilai Ujian Masuk Perguruan Tinggi (0–200)",
+    "dtype": "float",
+    "min": 95.0,
+    "max": 190.0,
+    "default_value": 126.4,
+    "options": null,
+    "constraint_note": null
+  },
+  {
+    "column_name": "Previous qualification (grade)",
+    "label_id": "Nilai Kualifikasi Pendidikan Sebelumnya (0–200)",
+    "dtype": "float",
+    "min": 97.0,
+    "max": 190.0,
+    "default_value": 133.1,
+    "options": null,
+    "constraint_note": null
+  },
+  {
+    "column_name": "Age at enrollment",
+    "label_id": "Usia Saat Pendaftaran (Tahun)",
+    "dtype": "int",
+    "min": 17,
+    "max": 70,
+    "default_value": 20,
+    "options": null,
+    "constraint_note": null
+  }
+]
