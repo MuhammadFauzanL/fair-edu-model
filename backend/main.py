@@ -48,12 +48,33 @@ def ensure_runtime_initialized(target_app: FastAPI) -> FairEduRuntimeService:
         target_app.state.predictor = runtime_service.predictor
 
         with Session(engine) as session:
-            seed_result = seed_all(session, predictor=runtime_service.predictor)
-            logger.info(
-                "Inisialisasi database selesai (historis_baru=%s, inti=%s).",
-                seed_result["historical_inserted"],
-                seed_result["core_inserted"],
-            )
+            if engine.dialect.name == "postgresql":
+                row = session.connection().execute(
+                    text(
+                        "SELECT "
+                        "(SELECT count(*) FROM academic_units), "
+                        "(SELECT count(*) FROM historical_students), "
+                        "(SELECT count(*) FROM users), "
+                        "(SELECT count(*) FROM site_settings)"
+                    )
+                ).fetchone()
+                if row and row[0] >= 12 and row[1] >= 3630 and row[2] >= 4 and row[3] >= 1:
+                    logger.info("Database sudah terisi penuh; melewati seeding cold-start.")
+                else:
+                    session.connection().execute(text("SELECT pg_advisory_xact_lock(74202602)"))
+                    seed_result = seed_all(session, predictor=runtime_service.predictor)
+                    logger.info(
+                        "Inisialisasi database selesai (historis_baru=%s, inti=%s).",
+                        seed_result["historical_inserted"],
+                        seed_result["core_inserted"],
+                    )
+            else:
+                seed_result = seed_all(session, predictor=runtime_service.predictor)
+                logger.info(
+                    "Inisialisasi database selesai (historis_baru=%s, inti=%s).",
+                    seed_result["historical_inserted"],
+                    seed_result["core_inserted"],
+                )
 
         target_app.state.initialized_engine_id = current_engine_id
         logger.info(
