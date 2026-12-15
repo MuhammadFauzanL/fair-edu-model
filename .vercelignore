@@ -1,0 +1,15 @@
+.python-version
+.venv/
+tests/
+deploy/
+frontend/pages/
+frontend/*.py
+frontend/assets/logo.png
+Dockerfile
+.dockerignore
+packages.txt
+requirements.txt
+*.md
+*.bat
+*.db
+*.sqlite3
