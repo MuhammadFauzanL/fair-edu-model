@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import date, datetime, time as dt_time
+from datetime import date, datetime, time as dt_time, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -454,11 +454,11 @@ def list_activity_logs(
         stmt = stmt.where(ActivityLog.target_type == target_type)
         count_stmt = count_stmt.where(ActivityLog.target_type == target_type)
     if date_from is not None:
-        start_dt = datetime.combine(date_from, dt_time.min)
+        start_dt = datetime.combine(date_from, dt_time.min, tzinfo=timezone.utc)
         stmt = stmt.where(ActivityLog.created_at >= start_dt)
         count_stmt = count_stmt.where(ActivityLog.created_at >= start_dt)
     if date_to is not None:
-        end_dt = datetime.combine(date_to, dt_time.max)
+        end_dt = datetime.combine(date_to, dt_time.max, tzinfo=timezone.utc)
         stmt = stmt.where(ActivityLog.created_at <= end_dt)
         count_stmt = count_stmt.where(ActivityLog.created_at <= end_dt)
 
