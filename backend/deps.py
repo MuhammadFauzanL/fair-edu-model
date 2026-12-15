@@ -20,8 +20,13 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_service(request: Request) -> FairEduRuntimeService:
-    """Mengambil instance singleton FairEduRuntimeService dari state aplikasi FastAPI."""
-    return request.app.state.service
+    """Mengambil instance singleton FairEduRuntimeService secara aman (termasuk inisialisasi malas serverless)."""
+    service = getattr(request.app.state, "service", None)
+    if service is None:
+        from backend.main import ensure_runtime_initialized
+
+        service = ensure_runtime_initialized(request.app)
+    return service
 
 
 def get_current_user(

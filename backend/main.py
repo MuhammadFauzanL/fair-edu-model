@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -20,35 +21,54 @@ from backend.service import FairEduRuntimeService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("fairedu.api")
+_init_lock = threading.Lock()
+
+
+def ensure_runtime_initialized(target_app: FastAPI) -> FairEduRuntimeService:
+    """Menginisialisasi database dan ML runtime singleton secara idempoten (aman untuk serverless)."""
+    current_engine_id = id(engine)
+    existing = getattr(target_app.state, "service", None)
+    if existing is not None and getattr(target_app.state, "initialized_engine_id", None) == current_engine_id:
+        return existing
+
+    with _init_lock:
+        current_engine_id = id(engine)
+        existing = getattr(target_app.state, "service", None)
+        if existing is not None and getattr(target_app.state, "initialized_engine_id", None) == current_engine_id:
+            return existing
+
+        if is_using_dev_jwt_secret():
+            logger.warning(
+                "JWT_SECRET_KEY menggunakan nilai fallback pengembangan. Setel JWT_SECRET_KEY di produksi."
+            )
+
+        init_db(engine)
+        runtime_service = existing or FairEduRuntimeService()
+        target_app.state.service = runtime_service
+        target_app.state.predictor = runtime_service.predictor
+
+        with Session(engine) as session:
+            seed_result = seed_all(session, predictor=runtime_service.predictor)
+            logger.info(
+                "Inisialisasi database selesai (historis_baru=%s, inti=%s).",
+                seed_result["historical_inserted"],
+                seed_result["core_inserted"],
+            )
+
+        target_app.state.initialized_engine_id = current_engine_id
+        logger.info(
+            "FairEduRuntimeService siap. model=%s gate_status=%s hash=%s",
+            runtime_service.audit_metrics.get("active_model_name"),
+            runtime_service.audit_metrics.get("gate_status"),
+            runtime_service.audit_metrics.get("artifact_hash"),
+        )
+        return runtime_service
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Menginisialisasi database, trigger append-only, model ML singleton, dan data bawaan."""
-    if is_using_dev_jwt_secret():
-        logger.warning(
-            "JWT_SECRET_KEY menggunakan nilai fallback pengembangan. Setel JWT_SECRET_KEY di produksi."
-        )
-
-    init_db(engine)
-    runtime_service = FairEduRuntimeService()
-    app.state.service = runtime_service
-    app.state.predictor = runtime_service.predictor
-
-    with Session(engine) as session:
-        seed_result = seed_all(session, predictor=runtime_service.predictor)
-        logger.info(
-            "Inisialisasi database selesai (historis_baru=%s, inti=%s).",
-            seed_result["historical_inserted"],
-            seed_result["core_inserted"],
-        )
-
-    logger.info(
-        "FairEduRuntimeService siap. model=%s gate_status=%s hash=%s",
-        runtime_service.audit_metrics.get("active_model_name"),
-        runtime_service.audit_metrics.get("gate_status"),
-        runtime_service.audit_metrics.get("artifact_hash"),
-    )
+    ensure_runtime_initialized(app)
     yield
 
 
