@@ -23,7 +23,6 @@ COPY --chown=user:user ml /app/ml
 COPY --chown=user:user backend /app/backend
 COPY --chown=user:user artifacts /app/artifacts
 COPY --chown=user:user data /app/data
-COPY --chown=user:user frontend/assets/logo.svg /app/frontend/assets/logo.svg
 
 USER user
 

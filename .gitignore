@@ -9,4 +9,4 @@ __pycache__/
 *.db-shm
 *.db-wal
 *.sqlite3
-.streamlit/secrets.toml
+.vercel/

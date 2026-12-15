@@ -32,7 +32,7 @@ from ml.config import (
 from ml.inference import FairEduPredictor
 
 EXPECTED_SEED_ROWS: int = 3630
-DEFAULT_LOGO_SVG_PATH: Path = BASE_DIR / "frontend" / "assets" / "logo.svg"
+DEFAULT_LOGO_SVG_PATH: Path = BASE_DIR / "backend" / "assets" / "logo.svg"
 
 
 def _serialize_row_features(row: dict[str, Any]) -> str:
