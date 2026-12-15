@@ -77,7 +77,7 @@ def test_seed_idempotency_and_core_data(tmp_path: Path, api_client) -> None:
     assert second_hist == 0
     assert stats["total_rows"] == 3630
     assert stats["split_counts"] == {"train": 2541, "val": 544, "test": 545}
-    assert core_first == {"units": 2, "periods": 1, "users": 4, "assessments": 2, "settings": 1}
+    assert core_first == {"units": 12, "periods": 1, "users": 4, "assessments": 2, "settings": 1}
     assert core_second == {"units": 0, "periods": 0, "users": 0, "assessments": 0, "settings": 0}
     assert client.get("/health").status_code == 200
 

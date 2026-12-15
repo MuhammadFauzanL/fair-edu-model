@@ -97,6 +97,16 @@ def seed_core_data(
     unit_defs = [
         ("IF", "Teknik Informatika", "Fakultas Ilmu Komputer"),
         ("SI", "Sistem Informasi", "Fakultas Ilmu Komputer"),
+        ("TE", "Teknik Elektro", "Fakultas Teknik"),
+        ("TS", "Teknik Sipil", "Fakultas Teknik"),
+        ("TIN", "Teknik Industri", "Fakultas Teknik"),
+        ("MN", "Manajemen", "Fakultas Ekonomi dan Bisnis"),
+        ("AK", "Akuntansi", "Fakultas Ekonomi dan Bisnis"),
+        ("ES", "Ekonomi Syariah", "Fakultas Agama Islam"),
+        ("PAI", "Pendidikan Agama Islam", "Fakultas Agama Islam"),
+        ("HK", "Ilmu Hukum", "Fakultas Hukum"),
+        ("PSI", "Psikologi", "Fakultas Psikologi"),
+        ("KOM", "Ilmu Komunikasi", "Fakultas Ilmu Sosial dan Ilmu Politik"),
     ]
     unit_by_code: dict[str, AcademicUnit] = {}
     for code, name, faculty in unit_defs:
