@@ -12,9 +12,9 @@ Program Studi Teknik Informatika, Fakultas Sains dan Teknologi, UIN Sunan Gunung
 
 | No | Nama Lengkap | Peran | Lingkup Tanggung Jawab |
 | :--- | :--- | :--- | :--- |
-| 1 | Muhammad Fauzan Lubada | Project Leader & Lead Software Engineer | Perancangan arsitektur sistem, pengembangan pipeline ML dan *ethics gate*, pembangunan backend FastAPI dengan RBAC 3 tingkat, serta integrasi full-stack. |
-| 2 | Aura Ghifarani | AI & Fairness Engineer, Data Engineer & Quality Assurance | Pengembangan evaluasi fairness (`ml/metrics.py`, `ml/reweighing.py`), prapemrosesan dataset UCI 697, penyusunan pengujian otomatis, dan verifikasi hasil audit. |
-| 3 | Dione Raissa Ivana Matany | Sharia Compliance Analyst, UI/UX & Technical Writer | Penyelarasan Maqashid Syariah dan kaidah fikih pada aturan sistem, perancangan antarmuka, serta penyusunan laporan ilmiah dan dokumentasi. |
+| 1 | Dione Raissa Ivana Matany | Project Leader & UI/UX | Koordinasi proyek, penyelarasan prinsip etika Islam, perancangan antarmuka dan prototipe Figma, serta penyusunan dokumentasi dan laporan. |
+| 2 | Muhammad Fauzan Lubada | AI Engineer | Pengembangan pipeline machine learning (`LightGBM`, *reweighing*, *GridSearch*, TreeSHAP), audit fairness, dan perancangan *ethics gate*. |
+| 3 | Aura Ghifarani | Fullstack Developer | Pengembangan backend REST API FastAPI, basis data PostgreSQL/SQLite dengan RBAC, serta integrasi antarmuka web (`fairedu-web`). |
 
 ---
 
