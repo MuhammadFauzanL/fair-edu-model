@@ -10,3 +10,4 @@ requirements.txt
 *.md
 *.db
 *.sqlite3
+notebooks/
